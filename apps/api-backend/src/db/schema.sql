@@ -255,3 +255,14 @@ CREATE TABLE IF NOT EXISTS athlete_sport_profiles (
   best_mark VARCHAR(60),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Carga percibida de la sesión (ADR-030, migración 010)
+CREATE TABLE IF NOT EXISTS session_load (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  rpe SMALLINT NOT NULL CHECK (rpe BETWEEN 0 AND 10),
+  molestia VARCHAR(20) NOT NULL DEFAULT 'ninguna' CHECK (molestia IN
+    ('ninguna','isquiotibiales','cuadriceps','gemelos','tobillo','rodilla','cadera','espalda','otra')),
+  nota VARCHAR(140),
+  recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

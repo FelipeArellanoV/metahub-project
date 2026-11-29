@@ -49,6 +49,12 @@ PASO_MIN_S, PASO_MAX_S = 0.15, 0.50
 CV_PASO_MAX_PCT = 15.0      # variación máxima del tiempo de paso para aceptar la detección
 FRACCION_PASOS_VALIDOS_MIN = 0.75
 VENTANA_SUELO_S = 0.6       # ventana para estimar el nivel del suelo (cámara que sigue al atleta)
+# Huecos breves (ADR-032). Un vuelo real dura 0,08 s o más incluso en velocistas de élite, así que un hueco
+# de hasta 35 ms (2 cuadros a 60 Hz) no puede ser un vuelo: es una pierna no detectada o un salto del
+# estimador. Solo para detectar los eventos se rellena por interpolación lineal (sin detección) y se une al
+# apoyo (pie levantado); los ángulos se siguen midiendo solo en cuadros detectados.
+HUECO_MAX_S = 0.035
+PROMINENCIA_VENTANA_S = 0.10  # ventana antes y después del apoyo para exigir que el pie se haya elevado
 Z_ALTERACION = 2.0
 # Ritmo mínimo para considerar que el video es un sprint. El mínimo publicado en velocistas adultos es
 # 4,17 pasos/s (Miyashiro et al., 2019); se deja margen para escolares. Valor de diseño, a calibrar.
@@ -158,20 +164,28 @@ def detectar_apoyos(t: np.ndarray, y_bajo: np.ndarray, x_rel: np.ndarray, largo:
     de la cadera, en fracción del largo de pierna (positivo = por delante).
     """
     n = len(y_bajo)
-    valido = ~np.isnan(y_bajo)
-    if valido.sum() < 5:
+    medido = ~np.isnan(y_bajo)
+    if medido.sum() < 5:
         return []
+    dt = float(np.median(np.diff(t))) if n > 1 else 0.0
+    hueco = max(1, int(round(HUECO_MAX_S / dt))) if dt > 0 else 1
+    ventana_prom = max(1, int(round(PROMINENCIA_VENTANA_S / dt))) if dt > 0 else 6
+    y_bajo = _rellenar_huecos(y_bajo, hueco)
+    x_rel = _rellenar_huecos(x_rel, hueco)
+    valido = ~np.isnan(y_bajo)
     # Nivel del suelo local: percentil alto del pie más bajo en una ventana móvil (admite que la cámara
-    # suba o baje al seguir al atleta).
+    # suba o baje al seguir al atleta). Solo con cuadros medidos.
     suelo = np.full(n, np.nan)
     for i in range(n):
         if not valido[i]:
             continue
-        ventana = (np.abs(t - t[i]) <= VENTANA_SUELO_S / 2) & valido
-        suelo[i] = np.percentile(y_bajo[ventana], 90)
+        ventana = (np.abs(t - t[i]) <= VENTANA_SUELO_S / 2) & medido
+        if ventana.any():
+            suelo[i] = np.percentile(y_bajo[ventana], 90)
     en_suelo = valido & (y_bajo >= suelo - TOL_SUELO * largo)
+    en_suelo = _cerrar_huecos(en_suelo, hueco)
 
-    # Tramos consecutivos en el suelo (un hueco sin detección corta el tramo).
+    # Tramos consecutivos en el suelo (un hueco sin detección mayor que HUECO_MAX_S corta el tramo).
     tramos, i = [], 0
     while i < n:
         if en_suelo[i]:
@@ -206,14 +220,55 @@ def detectar_apoyos(t: np.ndarray, y_bajo: np.ndarray, x_rel: np.ndarray, largo:
         if np.isnan(x_rel[a]) or x_rel[a] < MIN_AVANCE_CONTACTO:
             continue
         # el pie debe haberse elevado antes y después del apoyo (prominencia)
-        antes = y_bajo[max(0, a - 6):a][valido[max(0, a - 6):a]]
-        despues = y_bajo[b + 1:b + 7][valido[b + 1:b + 7]]
+        antes = y_bajo[max(0, a - ventana_prom):a][valido[max(0, a - ventana_prom):a]]
+        despues = y_bajo[b + 1:b + 1 + ventana_prom][valido[b + 1:b + 1 + ventana_prom]]
         pico = np.nanmax(y_bajo[a:b + 1])
         if (len(antes) and pico - antes.min() < MIN_PROMINENCIA * largo
                 and len(despues) and pico - despues.min() < MIN_PROMINENCIA * largo):
             continue
+        # Contacto y despegue se fijan en cuadros medidos (nunca en uno rellenado).
+        while a <= b and not medido[a]:
+            a += 1
+        while b >= a and not medido[b]:
+            b -= 1
+        if a > b:
+            continue
         out.append({"td": int(a), "to": int(b)})
     return out
+
+
+def _rellenar_huecos(v: np.ndarray, max_largo: int) -> np.ndarray:
+    """Interpola linealmente los tramos NaN de hasta `max_largo` muestras con datos a ambos lados."""
+    v = v.astype(float).copy()
+    n, i = len(v), 0
+    while i < n:
+        if np.isnan(v[i]):
+            j = i
+            while j < n and np.isnan(v[j]):
+                j += 1
+            if i > 0 and j < n and j - i <= max_largo:
+                v[i:j] = np.interp(np.arange(i, j), [i - 1, j], [v[i - 1], v[j]])
+            i = j
+        else:
+            i += 1
+    return v
+
+
+def _cerrar_huecos(m: np.ndarray, max_largo: int) -> np.ndarray:
+    """Une tramos verdaderos separados por hasta `max_largo` muestras falsas."""
+    m = m.copy()
+    n, i = len(m), 0
+    while i < n:
+        if not m[i]:
+            j = i
+            while j < n and not m[j]:
+                j += 1
+            if i > 0 and j < n and j - i <= max_largo:
+                m[i:j] = True
+            i = j
+        else:
+            i += 1
+    return m
 
 
 # ------------------------------------------------------------------------------- análisis principal
@@ -478,10 +533,19 @@ def comparar_con_referencia(variables: Dict[str, Any], fs: float, edad: Optional
             err = _error_metodo(r["unidad"])
             item.update(valor=round(float(media), 2), n=v["n"], diferencia=round(dif, 2), z=round(z, 2),
                         error_metodo=err)
+            # Límite de 2 DE en el sentido del alejamiento y el IC 95 % de la media de los pasos del atleta.
+            limite = r["media"] + (Z_ALTERACION if dif > 0 else -Z_ALTERACION) * r["de"]
+            ic = v.get("ic95") if clave != "frecuencia_paso_hz" else None
+            if ic and len(ic) == 2:
+                item["ic95"] = ic
             if abs(z) <= Z_ALTERACION:
                 item["estado"] = "dentro_de_referencia"
             elif err is not None and abs(dif) <= err:
                 item["estado"] = "dentro_del_error_del_metodo"
+            elif ic and len(ic) == 2 and (ic[0] <= limite if dif > 0 else ic[1] >= limite):
+                # La media cae fuera de 2 DE, pero el IC de los pasos cruza el límite: con esa variación entre
+                # pasos no se puede afirmar la falla (ADR-029).
+                item["estado"] = "dentro_de_la_variabilidad_entre_pasos"
             else:
                 item["estado"] = "alteracion"
             item["sentido"] = "mayor" if dif > 0 else "menor"

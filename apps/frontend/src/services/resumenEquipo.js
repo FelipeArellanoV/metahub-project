@@ -63,6 +63,17 @@ export function avisosEquipo(athletes, ficha) {
   } else if (resumen && resumen.ipt == null) {
     avisos.push({ ...base, tono: 'medio', tipo: 'sin_ipt', texto: 'Último video sin IPT: revisa el motivo y repite la toma' });
   }
+  // Carga de la sesión más reciente (ADR-030): una molestia es un aviso de seguridad; un esfuerzo "muy duro"
+  // junto con una diferencia entre piernas, señal de revisar antes de cargar más (criterio de diseño).
+  const carga = ficha && Array.isArray(ficha.sessions) && ficha.sessions[0] ? ficha.sessions[0].carga : null;
+  if (carga && carga.molestia && carga.molestia !== 'ninguna') {
+    avisos.push({ athleteId: ficha.athlete.id, nombre: ficha.athlete.name, tono: 'alto', tipo: 'molestia',
+      texto: 'Declaró una molestia en la última sesión: revisar antes de la próxima sesión de velocidad' });
+  }
+  if (carga && typeof carga.rpe === 'number' && carga.rpe >= 7 && resumen && resumen.hallazgos.some(h => h.tipo === 'simetria')) {
+    avisos.push({ athleteId: ficha.athlete.id, nombre: ficha.athlete.name, tono: 'alto', tipo: 'fatiga',
+      texto: `Sesión muy dura (${carga.rpe}/10) con diferencia entre piernas: revisar la carga antes de seguir` });
+  }
   for (const a of athletes || []) {
     if (a.canEdit && !a.consent) {
       avisos.push({ athleteId: a.id, nombre: a.name, tono: 'medio', tipo: 'consentimiento', texto: 'Falta el consentimiento del apoderado' });

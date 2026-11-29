@@ -7,7 +7,9 @@ Trabajo de Título — Universidad Católica de Temuco, Ingeniería Civil en Inf
 
 ## Descripción
 
-MetaHub permite registrar videos de carrera (vista lateral), estimar la postura con MediaPipe PoseLandmarker, calcular ángulos de rodilla y cadera, un índice de simetría y un índice compuesto (IPT), y guardar las sesiones para comparar la evolución de cada atleta en el tiempo.
+MetaHub analiza videos de sprint grabados de lado con un celular. Estima la pose con MediaPipe y mide cada paso en el contacto, el despegue y el recobro. Compara cada variable con una referencia publicada de velocistas (Miyashiro et al., 2019) y reconoce como falla solo lo que se aleja más de 2 DE, supera el error del método y queda confirmado por los pasos del atleta. Propone la corrección según el sentido del error y, en la sesión siguiente, comprueba si la falla mejoró. El IPT v3 (100 − 10 · RMS de los z) resume el perfil con un intervalo de confianza.
+
+Documentos clave: [protocolo de validación](docs/PROTOCOLO_VALIDACION.md), [fundamentación científica del IPT](docs/FUNDAMENTACION_CIENTIFICA_IPT.md) y ADR-023, ADR-024, ADR-027, ADR-028 y ADR-029.
 
 ## Arquitectura
 
@@ -24,7 +26,7 @@ desde `http://localhost`. Los prototipos HTML anteriores quedaron en `apps/front
 **Producción** (HTTPS con Let's Encrypt, variables obligatorias, respaldos diarios y healthchecks):
 ver [`docs/despliegue.md`](docs/despliegue.md).
 
-Las decisiones de arquitectura están en [`docs/adr/`](docs/adr) (ADR-001 a ADR-022). El historial de cambios está en [`CHANGELOG.md`](CHANGELOG.md).
+Las decisiones de arquitectura están en [`docs/adr/`](docs/adr) (ADR-001 a ADR-031). El historial de cambios está en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Puesta en marcha
 
@@ -37,11 +39,12 @@ docker compose up --build -d     # levanta los cuatro servicios; app en http://l
 
 ## Flujo de análisis
 
-1. El entrenador (o el alumno, en su propia ficha) sube un video MP4, WebM o MOV de hasta 50 MB. Se exige consentimiento registrado (error 403 si falta).
-2. La API guarda el video y crea la sesión (estado `uploaded`).
-3. El análisis envía el video al `cv-service`, que muestrea cuadros, estima la pose y calcula las métricas.
-4. Los ángulos se calculan en píxeles (independientes de la proporción del video). Solo se usan puntos con visibilidad y presencia ≥ 0,4 y dentro del encuadre; se descartan además rodillas con ángulo menor a 30°, que son fisiológicamente imposibles. El resultado informa `valid_rate_pct` y `low_confidence`.
-5. La API guarda el IPT y el análisis en la sesión (estado `completed`) y la trayectoria de pose para superponer el esqueleto.
+1. El entrenador (o el atleta, en su propia ficha) sube un video MP4, WebM o MOV de hasta 50 MB, con su factor de cámara lenta. Se exige un consentimiento vigente (error 403 si falta).
+2. La API guarda el video, crea la sesión y lo deja en la **cola de análisis** (PostgreSQL, con reintentos; ADR-020).
+3. El `cv-service` recorre el video cuadro a cuadro, estima la pose y aplica controles de calidad (detección, encuadre, pasos regulares, apoyo estable, sprint y cuadros por segundo). Si el video no sirve, lo dice y explica cómo grabarlo mejor.
+4. **Medición por paso** (ADR-023): sin rótulos izquierda/derecha, porque MediaPipe los intercambia en vista lateral. Usa las piernas A y B por alternancia.
+5. **Fallas y corrección:** se compara con la referencia (ADR-029) y se arma el plan de corrección según el sentido del error (ADR-027). Con eso se calcula el IPT v3 con su IC 95 % (ADR-024).
+6. La API guarda el análisis en la sesión y la trayectoria de pose para superponer el esqueleto en el video.
 
 ## Pruebas
 
@@ -50,7 +53,8 @@ docker compose up --build -d     # levanta los cuatro servicios; app en http://l
 | API (integración, permisos, cola de video, seguridad, Jest) | `cd apps/api-backend && npm test` |
 | API contra PostgreSQL real | `cd apps/api-backend && DATABASE_URL=postgres://… npm run test:pg` |
 | Frontend (geometría, comparación, validación de video) | `cd apps/frontend && npm test && npm run build` |
-| Servicio de visión | `cd apps/cv-service && python test_metrics.py` (y `test_eventos_zancada`, `test_calidad_video`, `test_referencias`, `test_recomendaciones`, `test_integration`) |
+| Servicio de visión | `cd apps/cv-service && python -m pytest -q` |
+| Herramientas de validación (ICC, SEM, MDC, Bland-Altman) | `python -m pytest analysis -q` |
 | Despliegue en producción | `sh deploy/verificar-despliegue.sh <dominio>` |
 | Rendimiento | `python analysis/medir_rendimiento_cv.py VIDEO 5` |
 | Carga | `python analysis/prueba_carga_cv.py http://localhost:8000 VIDEO 1,3,5` |
@@ -59,12 +63,19 @@ El CI (`.github/workflows/ci.yml`) ejecuta estas suites.
 
 ## Estado y limitaciones
 
-- **Implementado:** autenticación y roles, atletas y sesiones, consentimientos, carga y análisis de video, pose real, ángulos, simetría, IPT, filtro de calidad, reproductor con esqueleto.
-- **Pendiente:** detección de eventos de zancada (T-10), validación del error frente a Kinovea (T-07), prueba de usabilidad (T-15), respuesta asíncrona 202 con sondeo (ADR-004), uso de la hypertable de TimescaleDB (ADR-006).
-- **Experimental / diferido (ADR-010):** asistente de recomendaciones, rutinas, planificación, reportes, prioridad de apoyo y portal del alumno. No forman parte del núcleo validable.
-- **Modo simulación** de la captura en vivo: genera datos de demostración, **no son mediciones**.
-- El índice de simetría y el IPT **no están validados**: la simetría compara ángulos simultáneos de ambas rodillas y no distingue asimetría de fase normal.
-- Las métricas **no están validadas** frente a una referencia manual. No usar para decisiones deportivas o médicas.
+- **Implementado:**
+  - autenticación y roles, atletas, consentimientos y cola de análisis de video;
+  - medición por paso, controles de calidad, fallas frente a la referencia, corrección según el error y seguimiento entre sesiones;
+  - IPT v3 con IC 95 %, gráficos e informe PDF;
+  - línea base personal, carga de la sesión (RPE y molestias) y plan del equipo (ADR-030);
+  - fotogramas clave del cuerpo real en cada fase e historia técnica de cada falla (ADR-031);
+  - portal del atleta, ejercicios, revisiones y comparador con esqueleto.
+- **Sin datos simulados:** ninguna pantalla muestra mediciones inventadas. Si falta un dato, la app lo dice.
+- **Pendiente:**
+  - la jornada de validación frente a Kinovea y la fiabilidad test-retest ([protocolo](docs/PROTOCOLO_VALIDACION.md));
+  - la revisión profesional de la tabla de corrección (ADR-027);
+  - la prueba de usabilidad (T-15).
+- **No validado:** el error del método usado (14,6°) sale de un piloto pequeño, la referencia es de velocistas adultos y la adaptación del IPT al sprint 2D falta validarla. Es apoyo al entrenador; no sirve para decisiones médicas.
 
 ## Datos y privacidad
 

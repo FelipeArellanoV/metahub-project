@@ -542,7 +542,9 @@ html{scrollbar-color:var(--mh-line) var(--mh-bg)}
 
 /* ---------- Laboratorio de captura: siempre oscuro, como la cámara ---------- */
 .mh-lab{max-width:960px;margin:0 auto;padding:16px;border-radius:24px;background:var(--mh-bg);color:var(--mh-text)}
-@media(max-width:780px){.mh-lab{margin:0 -16px;padding:12px 16px 24px;border-radius:0}}
+@media(max-width:780px){.mh-lab{margin:0 -16px;padding:12px 16px 24px;border-radius:0}
+  /* El Laboratorio es siempre oscuro (ADR-022): en el celular ocupa toda la pantalla, sin franja clara bajo él. */
+  .main-content:has(> .mh-lab){background:#050607}}
 .mh-collapsible{margin-top:12px;border-top:1px solid var(--mh-line);padding-top:4px}
 .mh-collapsible>summary{min-height:48px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--mh-accent-text)}
 .mh-collapsible[open]>summary{margin-bottom:8px}

@@ -2,6 +2,94 @@
 
 Reconstruido el 2026-10-30 a partir del historial de git (rama `main`). Los mensajes originales se conservan entre paréntesis.
 
+## [Sin publicar] 2026-11-25: fotogramas clave e historia técnica (ADR-031)
+### Agregado
+- **Fotogramas clave**, en Sesiones y Revisiones: el cuadro real del video en el contacto, el despegue y el recobro de un paso típico.
+  - La pierna medida aparece resaltada, junto con la cifra del análisis, la media del atleta, la referencia y el estado de la variable (o el motivo si no es comparable).
+  - Se cargan a pedido.
+  - `GET /api/videos/:id/pose` agrega `factor_camara_lenta`.
+- **Historia técnica**, en la ficha del entrenador y en el Portal: por cada falla, su estado en cada sesión, la fecha de detección, la corrección y los ejercicios asignados y completados.
+  - Situaciones: persiste, mejorando (ya no confirmada), corregida, sin evaluar o sin corrección asociada.
+  - El Portal recibe por sesión un resumen mínimo (`historia`).
+### Pruebas
+- Frontend: 67 (`fotogramas-historia.test.mjs`).
+- Se revisó con el video real de una sesión y con datos sintéticos, solo en el navegador. Sin errores de consola.
+
+## [Sin publicar] 2026-11-25: línea base personal, carga de la sesión y plan del equipo (ADR-030)
+### Agregado
+- **Línea base personal**: la última sesión comparada con la primera evaluación v3 del mismo atleta, o con la que elija el entrenador.
+  - Un cambio es real cuando los IC de los pasos no se superponen.
+  - Aparece en la ficha del entrenador y en el Portal (`baselineSession`).
+- **Carga de la sesión**: RPE CR-10 (Foster et al., 2001) y molestia por zona, en la tabla `session_load` (migración 010) y `PUT /api/sessions/:id/carga`.
+  - La registran el entrenador responsable o el propio atleta.
+  - Genera avisos de molestia y de fatiga en el análisis y en el Inicio.
+- **Plan del equipo** en Ejercicios (`GET /api/roster/equipo/fallas`):
+  - fallas compartidas agrupadas por objetivo de corrección, con ejercicios y dosis por banda;
+  - asignación a los atletas elegidos, dejando fuera por defecto a quienes declararon una molestia.
+### Pruebas
+- Frontend: 62 (`seguimiento-equipo.test.mjs`).
+- Backend: 19 de integración, 62 de `node:test` (`carga-sesion.test.js`) y 7 de Jest.
+- Migración 010 aplicada a la base de desarrollo.
+
+## [Sin publicar] 2026-11-25: falla confirmada por los pasos (ADR-029) y documentación al día
+### Cambiado
+- **Criterio de falla**: además de \|z\| > 2 y de superar el error del método, el IC 95 % de la media de los pasos debe quedar entero más allá del límite de 2 DE.
+  - Si no queda, la variable aparece como "no confirmada por los pasos": entra al IPT, pero no se declara falla ni se prescribe.
+  - Una falla anterior que pasa a "no confirmada" no se da por corregida.
+- Los hallazgos en porcentaje o en segundos declaran que su error del método aún no está medido.
+- `FUNDAMENTACION_CIENTIFICA_IPT.md` reescrita para el método vigente (IPT v3, criterio de falla, corrección y preguntas de la comisión). Antes justificaba los pesos del IPT v1, que ya no se usan.
+- README: flujo de análisis, estado real (sin simulación), pruebas y limitaciones al día.
+- BACKLOG: estado de cada tarea al 25-11.
+- El CI corre las pruebas de `analysis/`.
+### Pruebas
+- cv-service: 78.
+
+## [Sin publicar] 2026-11-25: el Laboratorio guarda el video y el análisis completo
+### Corregido
+- **Laboratorio, "Guardar"**: antes guardaba solo el IPT y las métricas resumidas, sin la medición por paso, las fallas, el plan de corrección ni el video. Así, la sesión quedaba sin ejercicios en Ejercicios y en el Portal. Ahora sube el mismo archivo a la cola de análisis (ADR-020) con su factor de cámara lenta: queda el video y la sesión recibe el análisis completo. Un reintento no duplica la sesión, y los mensajes aparecen en pantalla en vez de alertas.
+- Al cambiar de archivo o de factor de cámara lenta, se descarta el análisis anterior, para no guardarlo con otro video.
+- Textos de "Subir video": ya no dicen que el video no se guarda; el selector de velocidad no se corta a 390 px y explica cuándo elegir cada factor.
+- En modo claro, el Laboratorio (siempre oscuro, ADR-022) ya no deja una franja clara bajo él en el celular.
+
+## [Sin publicar] 2026-11-25: herramientas de validación por paso y fiabilidad (ADR-028)
+### Agregado
+- `docs/PROTOCOLO_VALIDACION.md`: jornada de grabación, análisis y criterios de aceptación definidos antes de ver los datos, y qué cambia en la app según los resultados.
+- `analysis/estadistica_fiabilidad.py`: ICC(A,1) con IC 95 % (McGraw y Wong), SEM y MDC95 (Weir) y Bland-Altman. Comprobado con el ejemplo de Shrout y Fleiss (1979).
+- `analysis/exportar_eventos.py`: planilla ciega para Kinovea, con una ventana de tiempo por paso en tiempo del archivo de video.
+- `analysis/validar_eventos.py`: validez por variable, acuerdo entre observadores y error de los eventos en ms.
+- `analysis/fiabilidad_ipt.py` y `analysis/exportar_pasadas.sql`: fiabilidad test-retest del IPT v3 y de cada variable, sin nombres de atletas.
+- `concordancia.py` acepta los objetivos de corrección de ADR-027.
+- El análisis guarda `video_info.factor_camara_lenta`.
+### Pruebas
+- `analysis`: 6 (`python -m pytest analysis -q`). cv-service: 77. Backend: 19 de integración, 59 de `node:test` y 7 de Jest.
+
+## [Sin publicar] 2026-11-25: corrección según el sentido del error (ADR-027)
+### Cambiado
+- La corrección de cada falla depende de **hacia dónde** se aleja la variable de la referencia, no solo del tipo de hallazgo. La regla está en un solo lugar: `cv-service/correcciones.py`.
+- Cada hallazgo trae `sentido` y `correccion` (qué corregir). Si no hay una corrección técnica asociada, trae `sin_correccion` con el motivo.
+- `recomendaciones.plan_correccion`: objetivos ordenados por el mayor |z| y marcados como prioritarios si la severidad es alta.
+- La prescripción del análisis (`prescripcion_completa`) sale del objetivo de prioridad 1 del plan, no del sector con menor puntaje. Con baja confianza o sin fallas corregibles, no hay prescripción.
+- **Ejercicios, el Portal y el Informe**:
+  - ejercicios en orden de urgencia, cada uno con el hallazgo al que responde;
+  - "Qué corregir" en cada hallazgo;
+  - en los análisis antiguos, aviso para volver a analizar.
+- Catálogo: `objetivos` por ejercicio, con 4 ejercicios nuevos (D-08 a D-11). Se quitó la meta de frecuencia ">3,2 Hz", que no tenía respaldo.
+- Laboratorio: se quitaron las etiquetas "IA" (la prescripción y los avisos salen de reglas) y el sello dice "En validación".
+### Agregado
+- **Seguimiento de las fallas** en Ejercicios (entrenador) y en el Portal (atleta):
+  - el valor de cada falla antes y ahora, y si se acercó a la referencia con un cambio real (IC sin superposición);
+  - las fallas ya corregidas desde la sesión anterior.
+- `GET /api/portal/me` agrega `previousAnalysis`: el análisis anterior de la misma versión del IPT.
+### Corregido
+- Prescripciones contrarias a lo medido: el zarpazo contra la sobrezancada cuando el pie apoyaba más cerca de la cadera, o el skipping para subir la frecuencia cuando ya era mayor que la referencia.
+- Ejercicios: claves de React repetidas cuando había dos hallazgos del mismo tipo.
+- Ejercicios: el respaldo "por calibrar" aparecía también en los hallazgos con referencia publicada.
+### Pruebas
+- cv-service: 77 (+5 en `test_recomendaciones.py`).
+- Frontend: 58 y el build.
+- Backend: 19 de integración (el portal con `previousAnalysis`), `node:test` y 7 de Jest.
+- Revisión en 390×844, en oscuro y claro, de Ejercicios y el Portal, con análisis v3 sintéticos inyectados solo en el navegador de prueba. Sin errores de consola.
+
 ## [Sin publicar] 2026-11-23: detalle del análisis en cada sección (ADR-026)
 ### Agregado
 - **Inicio**: ritmo del sprint y calidad de la toma del último análisis.

@@ -73,8 +73,10 @@ test(`una simetría entre pasos de ${SIMETRIA_BAJA} pts o más, sin hallazgos, n
 });
 
 test('el atleta y el entrenador ven los mismos hallazgos y los mismos ejercicios del catálogo', () => {
-  const hallazgos = [{ id: 'distancia_relativa_contacto', tipo: 'contacto', titulo: 'Pie por delante…' },
-                     { id: 'rodilla_min_balanceo', tipo: 'recobro', titulo: 'Rodilla mínima…' }];
+  const hallazgos = [{ id: 'distancia_relativa_contacto', tipo: 'contacto', titulo: 'Pie por delante…', z: 4.5,
+                       correccion: { objetivo: 'overstriding' } },
+                     { id: 'rodilla_min_balanceo', tipo: 'recobro', titulo: 'Rodilla mínima…', z: 5.1,
+                       correccion: { objetivo: 'knee_flexion' } }];
   const s = sesion(8, 61, v2(61, { recomendaciones: { disponible: true, hallazgos } }));
   // Portal: lee el último análisis desde latestAnalysis; Inicio/Ejercicios: desde la lista de sesiones.
   const portal = resumenDeAnalisis({ analysis: s.analysis });
@@ -83,7 +85,10 @@ test('el atleta y el entrenador ven los mismos hallazgos y los mismos ejercicios
   assert.equal(portal.ipt, entrenador.ipt);
   const ej = ejerciciosParaHallazgos(portal.hallazgos).map(d => d.id);
   assert.ok(ej.includes('D-05'), 'sobrezancada -> zarpazo');
-  assert.ok(ej.includes('D-01'), 'recobro -> skipping A');
+  assert.ok(ej.includes('D-08') && ej.includes('D-01'), 'talón bajo en el recobro -> talón al glúteo y skipping A');
+  assert.ok(ej.indexOf('D-08') < ej.indexOf('D-05'), 'primero lo que más se aleja de la referencia (|z| mayor)');
+  const apoyo = ejerciciosParaHallazgos([{ id: 'x', z: 4, correccion: { objetivo: 'overstriding' } }]).map(d => d.id);
+  assert.deepEqual(apoyo, ['D-11', 'D-05']);                          // a igual urgencia, iniciación antes que avanzado
   assert.deepEqual(ejerciciosParaHallazgos([]), []);              // sin hallazgos no se sugieren ejercicios
   assert.match(dosisPara({ dosingByCat: { 'Sub-16': '3x8' } }, bandaDeEdad(15)), /3x8/);
   assert.match(dosisPara({ dosingByCat: {} }, bandaDeEdad(30)), /entrenador/);
@@ -107,4 +112,26 @@ test('la diferencia con el análisis anterior solo usa la misma versión del IPT
   const r = ultimoAnalisis([sesion(9, 89.8, v3(89.8)), sesion(8, 60.8, v2(60.8)), sesion(7, 85.6, v3(85.6))]);
   assert.equal(r.deltaIpt, 4.2);
   assert.equal(ultimoAnalisis([sesion(9, 89.8, v3(89.8)), sesion(8, 60.8, v2(60.8))]).deltaIpt, null);
+});
+
+test('la corrección depende del sentido del error, no solo del tipo de hallazgo', async () => {
+  const { sinCorreccionPorSentido, CATALOGO_EJERCICIOS } = await import('../src/services/catalogoEjercicios.js');
+  // Pie más cerca bajo la cadera que la referencia: mismo tipo "contacto", pero sin corrección asociada.
+  const cerca = [{ id: 'distancia_relativa_contacto', tipo: 'contacto', z: -4.5, correccion: null, sin_correccion: '…' }];
+  assert.deepEqual(ejerciciosParaHallazgos(cerca), []);
+  // Frecuencia menor que la referencia: skipping en frecuencia; cada ejercicio dice a qué hallazgo responde.
+  const lenta = [{ id: 'frecuencia_paso_hz', tipo: 'cadencia', z: -5.5, severidad: 'alta', correccion: { objetivo: 'cadence' } }];
+  const ej = ejerciciosParaHallazgos(lenta);
+  assert.deepEqual(ej.map(d => d.id), ['D-06']);
+  assert.equal(ej[0].respondeA[0].id, 'frecuencia_paso_hz');
+  assert.equal(ej[0].prioritario, true);
+  // Análisis antiguos (sin "correccion") no reciben ejercicios por tipo: se pide reanalizar.
+  const antiguo = [{ id: 'distancia_relativa_contacto', tipo: 'contacto', z: -4.5 }];
+  assert.deepEqual(ejerciciosParaHallazgos(antiguo), []);
+  assert.equal(sinCorreccionPorSentido(antiguo), true);
+  assert.equal(sinCorreccionPorSentido(cerca), false);
+  // Todos los objetivos del servicio de visión (correcciones.py) tienen al menos un ejercicio en el catálogo.
+  for (const o of ['overstriding', 'front_side', 'knee_flexion', 'backside', 'propulsion', 'stiffness', 'cadence', 'asymmetry']) {
+    assert.ok(CATALOGO_EJERCICIOS.some(d => d.objetivos.includes(o)), o);
+  }
 });

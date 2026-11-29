@@ -402,6 +402,13 @@ async function runTests() {
     assert.strictEqual(portal.statusCode, 200);
     assert.strictEqual(portal.body.latestAnalysis.ipt_score, 79.84);
     assert.strictEqual(portal.body.latestAnalysis.frames, undefined, 'No se deben persistir los cuadros');
+    assert.strictEqual(portal.body.previousAnalysis, null, 'Con un solo análisis no hay seguimiento de fallas');
+
+    // Con un segundo análisis, el anterior de la misma versión llega para el seguimiento de fallas (ADR-027).
+    await makeRequest(app, 'POST', '/api/sessions', bearer(coach), { athleteId: ath.body.athlete.id, analysis: fakeCvResult(85.1) });
+    const portal2 = await makeRequest(app, 'GET', '/api/portal/me', bearer(athTok));
+    assert.strictEqual(portal2.body.latestAnalysis.ipt_score, 85.1);
+    assert.strictEqual(portal2.body.previousAnalysis.ipt_score, 79.84);
   });
 
   await test('Prueba 16: Cada atleta ve únicamente sus propios datos en el portal', async () => {

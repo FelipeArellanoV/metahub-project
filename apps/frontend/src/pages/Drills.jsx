@@ -30,8 +30,10 @@ import { saveCollaboration } from '../services/collaboration.js';
 
 import { AnimatePresence } from 'framer-motion';
 import { EASE_OUT, cardVariants, motion } from '../components/Motion.jsx';
-import { CATALOGO_EJERCICIOS as initialDrills, TIPO_A_DEFICIT, bandaDeEdad, ejerciciosParaHallazgos } from '../services/catalogoEjercicios.js';
-import { ultimaSesionConAnalisis } from '../services/analisisSesion.js';
+import { CATALOGO_EJERCICIOS as initialDrills, bandaDeEdad, ejerciciosParaHallazgos, sinCorreccionPorSentido } from '../services/catalogoEjercicios.js';
+import { analisisAnteriorComparable, seguimientoDeFallas, ultimaSesionConAnalisis } from '../services/analisisSesion.js';
+import PlanEquipo from '../components/PlanEquipo.jsx';
+import { AvisosCarga } from '../components/SeguimientoAtleta.jsx';
 
 /** Primera oración del motivo (se muestra) y el resto (plegable). */
 const resumenMotivo = (texto = '') => {
@@ -140,8 +142,10 @@ export default function Drills() {
       : (typeof a.ipt_score === 'number' ? a.ipt_score : null);
 
     const deficits = (rec && rec.disponible ? rec.hallazgos || [] : []).map(h => ({
-      type: TIPO_A_DEFICIT[h.tipo] || h.tipo,
+      id: h.id,
       title: h.titulo,
+      correccion: h.correccion || null,
+      sinCorreccion: h.sin_correccion || null,
       severity: h.severidad,
       recommendation: h.interpretacion,
       valor: h.valor,
@@ -166,6 +170,10 @@ export default function Drills() {
       symmetry: typeof art.simetria_multiarticular === 'number' && art.simetria_fiable !== false ? art.simetria_multiarticular : null,
       confianza: rec ? rec.confianza : null,
       deficits,
+      // ¿La corrección funcionó? Misma variable en el análisis anterior de la misma versión del IPT (ADR-027).
+      seguimiento: seguimientoDeFallas(a, analisisAnteriorComparable(athleteSessions, latest)),
+      // Carga percibida de esa sesión (ADR-030): contexto para leer la técnica y aviso de molestia.
+      carga: latest.carga || null,
       sessionDate: latest.sessionDate || latest.createdAt
     };
   }, [selectedAthlete, currentAthleteObj, athleteSessions]);
@@ -339,20 +347,44 @@ export default function Drills() {
           </details>
         )}
 
+        <AvisosCarga carga={athleteEval.carga} />
         {athleteEval.deficits.length > 0 && (
           <ul className="mh-findings" aria-label="Hallazgos del último análisis">
             {athleteEval.deficits.map(d => (
-              <li key={d.type}>
+              <li key={d.id}>
                 <div className="mh-finding-head">
                   <strong>{d.title}</strong>
                   <span className={'mh-chip ' + (d.severity === 'alta' ? 'bad' : 'warn')}>{d.severity}</span>
                 </div>
                 <span className="mh-finding-value">{fmt(d.valor)}{d.unidad} <small>referencia {d.umbral}</small></span>
                 <p>{d.recommendation}</p>
-                <small>Respaldo {d.estado === 'respaldo_parcial' ? 'parcial' : 'por calibrar'} · {d.fuente}</small>
+                {(() => {
+                  const seg = athleteEval.seguimiento?.porHallazgo?.[d.id];
+                  return seg && <p className={'mh-finding-trend is-' + (seg.lectura?.tono || 'muted')}>
+                    <b>Sesión anterior:</b> {fmt(seg.antes)}{seg.unidad} → {fmt(seg.despues)}{seg.unidad}{seg.lectura && <> · {seg.lectura.texto}</>}
+                  </p>;
+                })()}
+                {d.correccion
+                  ? <p className="mh-finding-fix"><b>Qué corregir:</b> {d.correccion.que_corregir}</p>
+                  : d.sinCorreccion && <p className="mh-finding-fix is-none"><b>Sin corrección:</b> {d.sinCorreccion}</p>}
+                <small>{d.estado === 'referencia_publicada' ? 'Referencia publicada' : 'Umbral de diseño, por calibrar'} · {d.fuente}</small>
               </li>
             ))}
           </ul>
+        )}
+        {athleteEval.seguimiento?.corregidas?.length > 0 && (
+          <div className="mh-notice ok">
+            <CheckCircle2 size={18} aria-hidden="true" />
+            <span><strong>Corregido desde la sesión anterior:</strong> {athleteEval.seguimiento.corregidas.map(c =>
+              `${c.titulo.replace(' fuera del rango de referencia', '')} (${fmt(c.antes)}${c.unidad || ''} → ${fmt(c.despues)}${c.unidad || ''})`).join(' · ')}.
+              Ahora está dentro de la referencia o del error del método.</span>
+          </div>
+        )}
+        {athleteEval.rec?.disponible && sinCorreccionPorSentido(athleteEval.rec.hallazgos) && (
+          <p className="mh-empty-line">Este análisis es anterior a la corrección según el sentido del error y no sugiere ejercicios. Vuelve a analizar el video desde el historial.</p>
+        )}
+        {athleteEval.rec && athleteEval.rec.disponible && athleteEval.deficits.length > 0 && prescribedDrills.length === 0 && athleteEval.rec.mensaje && (
+          <p className="mh-notice ok"><CheckCircle2 size={18} aria-hidden="true" /><span>{athleteEval.rec.mensaje}</span></p>
         )}
         {athleteEval.rec && athleteEval.rec.disponible && athleteEval.deficits.length === 0 && (
           <p className="mh-notice ok"><CheckCircle2 size={18} aria-hidden="true" /><span>{athleteEval.rec.mensaje}</span></p>
@@ -369,21 +401,26 @@ export default function Drills() {
             <ol className="mh-drills">
               {prescribedDrills.map(drill => (
                 <li key={drill.id}>
-                  <span className="mh-drill-phase">{drill.category} · {drill.difficultyLabel}</span>
+                  <span className="mh-drill-phase">{drill.prioritario && <span className="mh-chip bad">Prioritario</span>} {drill.category} · {drill.difficultyLabel}</span>
                   <strong>{drill.name}</strong>
                   <span className="mh-drill-dose">{dosisPara(drill)}</span>
                   <small>{drill.goal}</small>
                   {drill.cues && <small><b>Consigna:</b> {drill.cues}</small>}
-                  {(() => {
-                    const origen = (athleteEval.rec?.hallazgos || []).filter(h => (TIPO_A_DEFICIT[h.tipo] || h.tipo) === drill.targetDeficit);
-                    return origen.length > 0 && <small className="mh-drill-origin"><b>Responde a:</b> {origen.map(h => h.titulo).join(' · ')}</small>;
-                  })()}
+                  <small className="mh-drill-origin"><b>Responde a:</b> {drill.respondeA.map(h => h.titulo).join(' · ')}</small>
                 </li>
               ))}
             </ol>
           </>
         )}
       </motion.section>
+
+      {/* PLAN DEL EQUIPO (ADR-030): fallas compartidas por los atletas a cargo */}
+      <section className="mh-block" aria-labelledby="mh-equipo">
+        <details className="pe-details">
+          <summary><h2 id="mh-equipo" className="mh-block-title">Plan del equipo</h2><span className="mh-block-note">Ver las fallas que comparte el grupo</span></summary>
+          <PlanEquipo />
+        </details>
+      </section>
 
       {/* CATÁLOGO */}
       <section className="mh-block mh-catalog" aria-labelledby="mh-catalogo">

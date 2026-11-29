@@ -11,6 +11,9 @@ async function handle(req,res) {
   const body=req.body||{};
   if(req.method==='GET' && url.pathname==='/api/roster')
    return res.json({athletes:await access.list(req.user)});
+  // Fallas del último análisis de cada atleta propio, para el plan del equipo (ADR-030).
+  if(req.method==='GET' && url.pathname==='/api/roster/equipo/fallas')
+   return res.json({athletes:await require('../services/fallasEquipo').fallasEquipo(req.user)});
   const roster=url.pathname.match(/^\/api\/roster\/(\d+)$/);
   if(req.method==='GET' && roster) return res.json(await access.detail(req.user,roster[1]));
   // Perfil deportivo (ADR-026): solo el entrenador responsable lo edita.

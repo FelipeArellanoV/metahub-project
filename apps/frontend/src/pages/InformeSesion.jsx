@@ -135,6 +135,7 @@ export default function InformeSesion(){
      <strong>{h.titulo}</strong>
      {h.valor!=null&&<>Medido: {f1(h.valor)} {h.unidad||''}{h.umbral&&<> · Umbral: {decimalesCl(h.umbral)}</>} · </>}
      {h.interpretacion}
+     {h.correccion?<><br/><b>Qué corregir:</b> {h.correccion.que_corregir}</>:h.sin_correccion&&<><br/>{h.sin_correccion}</>}
     </li>)}</ul>:<p className="informe-texto">{r.recomendaciones?.mensaje||(r.recomendaciones?.disponible===false?r.recomendaciones.motivo_no_disponible||'Sin hallazgos: el análisis no permitió evaluarlos.':'Ninguna variable se alejó de la referencia más allá del error del método.')}</p>}
    </section>
 
@@ -170,7 +171,7 @@ export default function InformeSesion(){
      <ul className="informe-lista">{tareas.map(t=><li key={t.id}><strong>{t.title} · {t.done?'Completado':'Pendiente'}</strong>
       <span className="mh-prewrap">{t.details}</span>{t.dueAt&&<> · Fecha objetivo: {fecha(t.dueAt)}</>}</li>)}</ul></>}
     {ejercicios.length>0&&<><p className="informe-sub" style={{marginTop:tareas.length?16:0}}>Sugeridos por los hallazgos (catálogo MetaHub). El entrenador define la dosis final.</p>
-     <ul className="informe-lista">{ejercicios.map(d=><li key={d.id}><strong>{d.name}</strong>{d.category} · {dosisPara(d,banda)}{d.cues&&<> · {d.cues}</>}</li>)}</ul></>}
+     <ul className="informe-lista">{ejercicios.map(d=><li key={d.id}><strong>{d.name}</strong>{d.category} · {dosisPara(d,banda)}{d.cues&&<> · {d.cues}</>}<br/><small>Para: {d.respondeA.map(h=>h.titulo).join(' · ')}</small></li>)}</ul></>}
     {!tareas.length&&!ejercicios.length&&<p className="informe-texto">Sin ejercicios asignados ni sugeridos para esta sesión.</p>}
    </section>
 

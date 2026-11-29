@@ -218,6 +218,26 @@ async function dispatch(req, res) {
     });
   }
 
+  // Carga percibida de una sesión (ADR-030): el entrenador responsable o el propio atleta.
+  const cargaMatch = url.match(/^\/api\/sessions\/(\d+)\/carga$/);
+  if (cargaMatch) {
+    return verifyToken(req, res, () => {
+      return requireRole(['entrenador', 'atleta'])(req, res, async () => {
+        if (method !== 'PUT') {
+          res.statusCode = 405;
+          return res.json({ error: 'Método HTTP no permitido.' });
+        }
+        try {
+          return res.json(await require('./services/cargaSesion').guardar(req.user, cargaMatch[1], req.body));
+        } catch (err) {
+          res.statusCode = err.statusCode || 500;
+          if (!err.statusCode) console.error('carga de sesión:', err.message);
+          return res.json({ error: err.statusCode ? err.message : 'No se pudo guardar la carga de la sesión.' });
+        }
+      });
+    });
+  }
+
   // Rutas protegidas - Gestión de Sesiones de Carrera
   if (url === '/api/sessions') {
     return verifyToken(req, res, () => {

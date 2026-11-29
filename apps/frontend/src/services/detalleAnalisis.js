@@ -33,6 +33,7 @@ export const GLOSARIO = {
 export const ESTADO_VARIABLE = {
   dentro_de_referencia: { tono: 'ok', texto: 'Dentro de la referencia' },
   dentro_del_error_del_metodo: { tono: 'warn', texto: 'Fuera de 2 DE, dentro del error del método' },
+  dentro_de_la_variabilidad_entre_pasos: { tono: 'warn', texto: 'Fuera de 2 DE, no confirmada por los pasos' },
   alteracion: { tono: 'bad', texto: 'Fuera de la referencia' },
   no_comparable: { tono: 'muted', texto: 'No comparable' },
   insuficiente: { tono: 'muted', texto: 'Pasos insuficientes' }

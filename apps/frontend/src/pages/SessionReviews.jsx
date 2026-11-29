@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
+import FotogramasClave from '../components/FotogramasClave.jsx';
 import {useSearchParams} from 'react-router-dom';
 import {Layout,PageHeader} from '../components/UI.jsx';
 import {ClipboardCheck} from 'lucide-react';
@@ -41,6 +42,7 @@ function ReviewCard({session,tasks,canEdit,onReload,athleteId,coach}){
   {session.reviewedAt&&<p>Última revisión: {date(session.reviewedAt)}</p>}
   {session.analysis&&<>
    <PorQue analysis={session.analysis}/>
+   <FotogramasClave sessionId={session.id} analysis={session.analysis}/>
    <details className="mh-collapsible"><summary>Detalle técnico del análisis</summary>
     <DetalleSesion analysis={session.analysis} idBase={'rev-'+session.id} porQue={false}/>
    </details>

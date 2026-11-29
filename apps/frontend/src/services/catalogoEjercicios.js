@@ -6,7 +6,7 @@ export const CATALOGO_EJERCICIOS = [
     id: 'D-01',
     name: 'Skipping A sobre Vallas Bajas (40cm)',
     category: 'Recobro de Rodilla',
-    targetDeficit: 'knee_flexion',
+    objetivos: ['front_side', 'knee_flexion'],
     difficulty: 'intermedio',
     difficultyLabel: 'Intermedio',
     goal: 'Aumentar el ángulo de flexión de rodilla en fase de vuelo y forzar un ataque activo del pie.',
@@ -24,7 +24,7 @@ export const CATALOGO_EJERCICIOS = [
     id: 'D-02',
     name: 'Trabajo Propioceptivo en Tobillo Unipodal',
     category: 'Simetría & Tobillo',
-    targetDeficit: 'asymmetry',
+    objetivos: ['asymmetry'],
     difficulty: 'iniciacion',
     difficultyLabel: 'Iniciación',
     goal: 'Corregir asimetrías de apoyo lateral y reforzar los estabilizadores del tobillo.',
@@ -42,7 +42,7 @@ export const CATALOGO_EJERCICIOS = [
     id: 'D-03',
     name: 'Salidas Asistidas con Inclinación a 45°',
     category: 'Postura & Tronco',
-    targetDeficit: 'trunk_lean',
+    objetivos: ['trunk_lean'],
     difficulty: 'intermedio',
     difficultyLabel: 'Intermedio',
     goal: 'Enseñar la línea de fuerza extendida desde el tobillo hasta la coronilla en los primeros 15 metros.',
@@ -60,7 +60,7 @@ export const CATALOGO_EJERCICIOS = [
     id: 'D-04',
     name: 'Zancadas Reactivas en Gradas',
     category: 'Impulso & Extensión',
-    targetDeficit: 'propulsion',
+    objetivos: ['propulsion'],
     difficulty: 'avanzado',
     difficultyLabel: 'Avanzado',
     goal: 'Desarrollar la potencia del glúteo mayor y la triple extensión (tobillo, rodilla y cadera).',
@@ -78,7 +78,7 @@ export const CATALOGO_EJERCICIOS = [
     id: 'D-05',
     name: 'Zarpazo Activo en Carrera (Paw-Back Drill)',
     category: 'Recobro de Rodilla',
-    targetDeficit: 'overstriding',
+    objetivos: ['overstriding'],
     difficulty: 'avanzado',
     difficultyLabel: 'Avanzado',
     goal: 'Eliminar el frenado por sobrezancada (overstriding) tirando activamente del suelo hacia atrás.',
@@ -96,10 +96,10 @@ export const CATALOGO_EJERCICIOS = [
     id: 'D-06',
     name: 'Skipping Rápido en Frecuencia (Overspeed)',
     category: 'Impulso & Extensión',
-    targetDeficit: 'cadence',
+    objetivos: ['cadence', 'stiffness', 'backside'],
     difficulty: 'intermedio',
     difficultyLabel: 'Intermedio',
-    goal: 'Aumentar la cadencia de zancada (>3.2 Hz) y reducir el tiempo de contacto con el suelo.',
+    goal: 'Aumentar la frecuencia de paso y acortar el tiempo de contacto con el suelo.',
     execution: 'Skipping con máxima velocidad de pies en un espacio de 10 metros, buscando el mayor número de apoyos por segundo.',
     commonErrors: 'Bajar la altura de las rodillas o balancear el tronco.',
     cues: '«Cadencia ametralladora, contacto elástico y breve»',
@@ -114,19 +114,91 @@ export const CATALOGO_EJERCICIOS = [
     id: 'D-07',
     name: 'Bote de Tobillo Continuo (Pogo Jumps)',
     category: 'Simetría & Tobillo',
-    targetDeficit: 'asymmetry',
+    objetivos: ['stiffness'],
     difficulty: 'iniciacion',
     difficultyLabel: 'Iniciación',
-    goal: 'Mejorar la rigidez tendinosa (stiffness) del tendón de Aquiles y la simetría de despegue.',
+    goal: 'Mejorar la rigidez del tobillo para un apoyo firme y breve que devuelva la energía.',
     execution: 'Saltos verticales cortos usando casi exclusivamente la articulación del tobillo con piernas casi rectas.',
     commonErrors: 'Doblar excesivamente las rodillas disipando la energía elástica.',
-    cues: '«Tobillos de resorte, rodillas firmes y despegue simétrico»',
+    cues: '«Tobillos de resorte, rodillas firmes»',
     dosingByCat: {
       'Sub-14': '3 series x 15 botes',
       'Sub-16': '3 series x 20 botes',
       'Sub-18': '4 series x 25 botes con ritmo metronómico'
     },
     dosing: '3 series de 20 botes rápidos.'
+  },
+  {
+    id: 'D-08',
+    name: 'Talón al Glúteo Dinámico',
+    category: 'Recobro de Rodilla',
+    objetivos: ['knee_flexion', 'backside'],
+    difficulty: 'iniciacion',
+    difficultyLabel: 'Iniciación',
+    goal: 'Cerrar la rodilla en el recobro y recoger antes la pierna de atrás después del despegue.',
+    execution: 'Trote corto en el lugar o avanzando: después de cada despegue, el talón sube directo hacia el glúteo y la rodilla apunta hacia adelante.',
+    commonErrors: 'Patear hacia atrás con la rodilla apuntando al suelo: el talón sube pero la pierna no avanza.',
+    cues: '«Talón al glúteo y rodilla adelante»',
+    dosingByCat: {
+      'Sub-14': '3 series x 15 metros',
+      'Sub-16': '3 series x 20 metros',
+      'Sub-18': '4 series x 20 metros con cadencia rápida'
+    },
+    dosing: '3 series de 20 metros.'
+  },
+  {
+    id: 'D-09',
+    name: 'Saltos a una Pierna Comparando Ambas',
+    category: 'Simetría & Tobillo',
+    objetivos: ['asymmetry'],
+    difficulty: 'intermedio',
+    difficultyLabel: 'Intermedio',
+    goal: 'Igualar el apoyo y el empuje de las dos piernas, trabajando primero la pierna que difiere.',
+    execution: 'Saltos cortos y continuos hacia adelante sobre una pierna. Repetir con la otra y comparar la distancia y el número de saltos; empezar por la pierna más débil.',
+    commonErrors: 'Hundir la cadera del lado libre o caer con la rodilla hacia adentro.',
+    cues: '«Cadera nivelada, mismo rebote con las dos»',
+    dosingByCat: {
+      'Sub-14': '2 series x 6 saltos por pierna',
+      'Sub-16': '3 series x 8 saltos por pierna',
+      'Sub-18': '3 series x 10 saltos por pierna'
+    },
+    dosing: '3 series de 8 saltos por pierna.'
+  },
+  {
+    id: 'D-10',
+    name: 'Empuje en Pared a 45° con Triple Extensión',
+    category: 'Impulso & Extensión',
+    objetivos: ['propulsion'],
+    difficulty: 'iniciacion',
+    difficultyLabel: 'Iniciación',
+    goal: 'Aprender a terminar el empuje extendiendo cadera, rodilla y tobillo en línea.',
+    execution: 'Manos en la pared y cuerpo inclinado a 45°. Alternar piernas empujando el suelo hacia atrás hasta extender por completo la pierna de apoyo.',
+    commonErrors: 'Arquear la zona lumbar o quebrar la cadera.',
+    cues: '«Empuja la pista hacia atrás, cuerpo en una línea»',
+    dosingByCat: {
+      'Sub-14': '3 series x 6 por pierna',
+      'Sub-16': '3 series x 8 por pierna',
+      'Sub-18': '4 series x 8 por pierna con pausa de 2 s en la extensión'
+    },
+    dosing: '3 series de 8 por pierna.'
+  },
+  {
+    id: 'D-11',
+    name: 'Marcha A con Apoyo bajo la Cadera',
+    category: 'Recobro de Rodilla',
+    objetivos: ['front_side', 'overstriding'],
+    difficulty: 'iniciacion',
+    difficultyLabel: 'Iniciación',
+    goal: 'Subir el muslo por delante y bajar el pie activo justo debajo de la cadera.',
+    execution: 'Marcha lenta: rodilla arriba con el tobillo flexionado y el pie que baja de arriba hacia abajo, apoyando bajo la cadera. Luego, la misma acción en skipping.',
+    commonErrors: 'Apoyar el pie por delante del cuerpo o echar el tronco atrás.',
+    cues: '«Rodilla arriba, el pie cae bajo la cadera»',
+    dosingByCat: {
+      'Sub-14': '3 series x 15 metros',
+      'Sub-16': '3 series x 20 metros',
+      'Sub-18': '4 series x 20 metros'
+    },
+    dosing: '3 series de 20 metros.'
   }
 ];
 
@@ -137,12 +209,32 @@ export function bandaDeEdad(edad) {
   return e <= 13 ? 'Sub-14' : e <= 15 ? 'Sub-16' : 'Sub-18';
 }
 
-export const TIPO_A_DEFICIT = { propulsion: 'propulsion', recobro: 'knee_flexion', simetria: 'asymmetry', contacto: 'overstriding', cadencia: 'cadence' };
+const NIVEL = { iniciacion: 0, intermedio: 1, avanzado: 2 };
 
-/** Ejercicios del catálogo que corresponden a los hallazgos del análisis (sin hallazgos, ninguno). */
+/** Objetivo de corrección de un hallazgo. Lo decide el servicio de visión según el sentido del error (ADR-027). */
+export const objetivoDeHallazgo = h => (h && h.correccion && typeof h.correccion.objetivo === 'string' ? h.correccion.objetivo : null);
+
+/** Hallazgos de un análisis anterior a ADR-027: no traen la corrección según el sentido del error. */
+export const sinCorreccionPorSentido = hallazgos =>
+  (hallazgos || []).some(h => h && !('correccion' in h));
+
+/**
+ * Ejercicios del catálogo que corrigen los hallazgos, del más urgente al menos urgente.
+ * La prioridad es el mayor |z| de los hallazgos a los que responde cada ejercicio. Un hallazgo sin corrección
+ * asociada (por ejemplo, más pasos por segundo que la referencia) no suma ejercicios. Cada ejercicio trae
+ * `respondeA`: los hallazgos que lo justifican.
+ */
 export function ejerciciosParaHallazgos(hallazgos, catalogo = CATALOGO_EJERCICIOS) {
-  const tipos = new Set((hallazgos || []).map(h => TIPO_A_DEFICIT[h.tipo] || h.tipo));
-  return catalogo.filter(d => tipos.has(d.targetDeficit));
+  const conObjetivo = (hallazgos || []).filter(objetivoDeHallazgo);
+  return catalogo
+    .map(d => {
+      const respondeA = conObjetivo.filter(h => (d.objetivos || []).includes(objetivoDeHallazgo(h)));
+      const urgencia = Math.max(0, ...respondeA.map(h => Math.abs(Number(h.z) || 0)));
+      return { ...d, respondeA, urgencia, prioritario: respondeA.some(h => h.severidad === 'alta') };
+    })
+    .filter(d => d.respondeA.length)
+    // A igual urgencia, primero el más simple: la progresión va de iniciación a avanzado.
+    .sort((a, b) => b.urgencia - a.urgencia || (NIVEL[a.difficulty] ?? 9) - (NIVEL[b.difficulty] ?? 9));
 }
 
 /** Dosis del ejercicio según la banda de edad; sin banda, la define el entrenador. */

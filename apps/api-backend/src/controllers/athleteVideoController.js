@@ -379,7 +379,10 @@ async function sessionVideo(req, res, p, sessionId, action) {
     return res.json({ uploadId: row.id, sessionId: row.session_id, status: statusOf(row), error: row.error, attempts: row.attempts });
   }
   try {
-    return res.json(JSON.parse(await fsp.readFile(disk(row.stored_name) + '.pose.json', 'utf8')));
+    // El factor de cámara lenta del archivo permite ubicar en el video los instantes del análisis, que están en
+    // tiempo real (fotogramas clave, ADR-031): tiempo del archivo = tiempo real × factor.
+    const track = JSON.parse(await fsp.readFile(disk(row.stored_name) + '.pose.json', 'utf8'));
+    return res.json({ ...track, factor_camara_lenta: Number(row.slow_motion_factor) || 1 });
   } catch (error) {
     if (error.code === 'ENOENT') fail(404, 'Este video todavía no tiene esqueleto. Su responsable puede generar el análisis corporal.');
     throw error;

@@ -60,6 +60,7 @@ const RECORDER_TYPES = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs
 const ESTADO_PASO = {
   dentro_de_referencia: { texto: 'En rango', color: '#4ADE80' },
   dentro_del_error_del_metodo: { texto: 'Dentro del error', color: '#FBBF24' },
+  dentro_de_la_variabilidad_entre_pasos: { texto: 'No confirmada por los pasos', color: '#FBBF24' },
   alteracion: { texto: 'Alteración', color: '#FF5A1F' },
   no_comparable: { texto: 'No comparable', color: '#8A93A0' },
   insuficiente: { texto: 'Pocos pasos', color: '#8A93A0' }
@@ -306,29 +307,33 @@ export default function LiveCapture() {
     return () => { alive = false; };
   }, [activeTab]);
 
+  // Guardar = subir el MISMO archivo a la cola de análisis (ADR-020): queda el video para verlo y revisarlo, y la sesión
+  // recibe el análisis completo (medición por paso, fallas, plan de corrección y seguimiento, ADR-027). Antes se
+  // guardaban solo el IPT y las métricas resumidas, y la sesión quedaba sin hallazgos ni ejercicios.
+  // El requestId se conserva para el mismo archivo: un reintento no duplica la sesión.
+  const [saveState, setSaveState] = useState({ status: 'idle', percent: 0, message: '' });
+  const saveRequestRef = useRef(null);
   const handleSaveRealSession = async () => {
-    if (!realAnalysisData || !selectedAthleteId) return;
+    if (!realAnalysisData || !selectedAthleteId || !selectedVideoFile || saveState.status === 'uploading') return;
+    if (saveRequestRef.current?.file !== selectedVideoFile) {
+      saveRequestRef.current = { file: selectedVideoFile, id: createRequestId() };
+    }
+    setSaveState({ status: 'uploading', percent: 0, message: '' });
     try {
-      const ipt = realAnalysisData.ipt_evaluation?.ipt_score;
-      if (!Number.isFinite(ipt)) {
-        // Sin IPT medido no se guarda un 0 inventado (ADR-018).
-        alert(realAnalysisData.ipt_evaluation?.motivo || 'Este video no produjo un IPT medible. Graba otra pasada.');
-        return;
-      }
-      await api.sessions.create({
-        athleteId: selectedAthleteId,
-        sessionDate: new Date().toISOString(),
-        iptScore: ipt,
-        analysis: {
-          ipt_evaluation: realAnalysisData.ipt_evaluation,
-          summary_metrics: realAnalysisData.summary_metrics,
-          video_info: realAnalysisData.video_info
-        }
+      const saved = await uploadVideo({
+        query: 'requestId=' + saveRequestRef.current.id + '&filename=' + encodeURIComponent(selectedVideoFile.name)
+          + '&athleteId=' + encodeURIComponent(selectedAthleteId) + '&slowMotion=' + encodeURIComponent(slowMotionFactor),
+        file: selectedVideoFile,
+        onProgress: (sent, total) => setSaveState(prev => ({ ...prev, percent: total ? Math.min(100, Math.round(sent / total * 100)) : 0 }))
       });
-      alert('¡Sesión guardada exitosamente en el historial con puntaje IPT!');
-      navigate('/sessions');
+      setSaveState({
+        status: 'done', percent: 100, sessionId: saved.sessionId,
+        message: saved.status === 'completed'
+          ? 'Este video ya estaba guardado y analizado; no se duplicó.'
+          : 'Video guardado en la ficha del atleta. El análisis completo, con fallas y ejercicios, aparece en Sesiones en unos minutos.'
+      });
     } catch (err) {
-      alert(`Error al guardar sesión: ${err.message}`);
+      setSaveState({ status: 'error', percent: 0, message: err.message || 'No se pudo guardar el video.' });
     }
   };
 
@@ -1001,7 +1006,7 @@ export default function LiveCapture() {
                 </div>
                 <h3 style={{ margin: '0 0 6px', fontSize: '16px', color: 'white' }}>Cargar Video de Carrera de Velocidad</h3>
                 <p style={{ margin: '0 auto 16px', fontSize: '12px', color: '#A1A8B3', maxWidth: '460px', lineHeight: 1.4 }}>
-                  Sube un video del atleta (.mp4 / .webm / .mov). Se extraen los fotogramas y MediaPipe devuelve las coordenadas articulares detectadas. Este análisis rápido no guarda el video; para conservarlo usa la cámara o "Grabar o subir carrera".
+                  Sube un video lateral del atleta (.mp4, .webm o .mov). Lo analizas aquí y, si sirve, lo guardas con su análisis completo en la ficha del atleta.
                 </p>
 
                 <input
@@ -1012,6 +1017,9 @@ export default function LiveCapture() {
                   onChange={(e) => {
                     if (e.target.files && e.target.files[0]) {
                       setSelectedVideoFile(e.target.files[0]);
+                      // El resultado anterior es de otro archivo: no debe guardarse junto al nuevo.
+                      setRealAnalysisData(null);
+                      setSaveState({ status: 'idle', percent: 0, message: '' });
                     }
                   }}
                 />
@@ -1042,14 +1050,15 @@ export default function LiveCapture() {
                     Velocidad del video
                     <select
                       value={slowMotionFactor}
-                      onChange={e => setSlowMotionFactor(e.target.value)}
+                      onChange={e => { setSlowMotionFactor(e.target.value); setRealAnalysisData(null); setSaveState({ status: 'idle', percent: 0, message: '' }); }}
                       style={{ height: '40px', borderRadius: '12px', background: '#15171A', color: 'white', border: '1px solid rgba(255, 255, 255, 0.18)', padding: '0 10px', fontSize: '12px' }}
                     >
-                      <option value="1">Normal (o cámara lenta guardada a 120/240 cuadros)</option>
-                      <option value="2">Cámara lenta ×2 (60 cuadros/s guardada a 30)</option>
-                      <option value="4">Cámara lenta ×4 (120 cuadros/s guardada a 30)</option>
-                      <option value="8">Cámara lenta ×8 (240 cuadros/s guardada a 30)</option>
+                      <option value="1">Normal o ya en tiempo real</option>
+                      <option value="2">Cámara lenta ×2 (60 c/s)</option>
+                      <option value="4">Cámara lenta ×4 (120 c/s)</option>
+                      <option value="8">Cámara lenta ×8 (240 c/s)</option>
                     </select>
+                    <small style={{ color: '#A1A8B3', lineHeight: 1.4 }}>Elige ×2, ×4 u ×8 solo si el archivo se reproduce lento a 30 c/s. Si el archivo ya trae 120 o 240 c/s, elige Normal.</small>
                   </label>
 
                   {selectedVideoFile && (
@@ -1236,7 +1245,7 @@ export default function LiveCapture() {
                       fontSize: '10px',
                       fontWeight: '800'
                     }}>
-                      AUTORÍA UCT
+                      EN VALIDACIÓN
                     </span>
                   </div>
 
@@ -1378,8 +1387,7 @@ export default function LiveCapture() {
 
                   {/* PLAN DE TRABAJO: solo si el análisis encontró variables fuera de la referencia (misma regla que
                       Ejercicios del entrenador y el Portal del atleta, ADR-023) */}
-                  {realAnalysisData.ipt_evaluation && realAnalysisData.recomendaciones?.disponible
-                    && (realAnalysisData.recomendaciones.hallazgos || []).length > 0 && (
+                  {realAnalysisData.ipt_evaluation?.prescripcion_completa && realAnalysisData.recomendaciones?.disponible && (
                     <div style={{
                       background: '#202328',
                       border: '1px solid rgba(255, 107, 107, 0.35)',
@@ -1390,7 +1398,7 @@ export default function LiveCapture() {
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                           <Target size={16} color="#FF6B6B" />
                           <strong style={{ fontSize: '13px', color: '#FF6B6B', textTransform: 'uppercase' }}>
-                            Prescripción Metodológica IA (Plan Progresivo)
+                            Plan de corrección según el error medido
                           </strong>
                         </div>
                         <span style={{
@@ -1402,7 +1410,7 @@ export default function LiveCapture() {
                           fontSize: '10px',
                           fontWeight: '800'
                         }}>
-                          {realAnalysisData.ipt_evaluation.sector_prioritario}
+                          {realAnalysisData.ipt_evaluation.prescripcion_completa.sector}
                         </span>
                       </div>
 
@@ -1449,17 +1457,17 @@ export default function LiveCapture() {
                       {realAnalysisData.ipt_evaluation.prescripcion_completa?.ejercicios && (
                         <div style={{ marginBottom: '10px' }}>
                           <span style={{ fontSize: '10px', color: '#A1A8B3', fontWeight: '800', textTransform: 'uppercase', display: 'block', marginBottom: '6px' }}>
-                            Plan de Ejercicios Correctivos Progresivos
+                            Ejercicios correctivos (progresión)
                           </span>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             {realAnalysisData.ipt_evaluation.prescripcion_completa.ejercicios.map((ex, idx) => (
                               <div key={idx} style={{ background: 'rgba(0, 0, 0, 0.3)', borderRadius: '10px', padding: '8px 12px', borderLeft: '3px solid #4D9BFF' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
                                   <span style={{ fontSize: '10px', color: '#4D9BFF', fontWeight: '800', textTransform: 'uppercase' }}>{ex.fase}</span>
-                                  <span style={{ fontSize: '9px', background: 'rgba(255, 90, 31, 0.15)', color: '#FF5A1F', padding: '1px 6px', borderRadius: '4px', fontWeight: '700' }}>OBJETIVO</span>
+                                  {ex.catalogo_id && <span style={{ fontSize: '9px', background: 'rgba(255, 90, 31, 0.15)', color: '#FF5A1F', padding: '1px 6px', borderRadius: '4px', fontWeight: '700' }}>{ex.catalogo_id}</span>}
                                 </div>
                                 <strong style={{ fontSize: '12px', color: 'white', display: 'block' }}>{ex.nombre}</strong>
-                                <span style={{ fontSize: '10px', color: '#FBBF24', display: 'block' }}>⏱️ Protocolo: {ex.protocolo}</span>
+                                <span style={{ fontSize: '10px', color: '#FBBF24', display: 'block' }}>Dosis: {ex.protocolo}</span>
                                 <span style={{ fontSize: '10px', color: '#A1A8B3', display: 'block' }}>Foco: {ex.foco}</span>
                               </div>
                             ))}
@@ -1598,7 +1606,7 @@ export default function LiveCapture() {
                     })()}
                   </div>
 
-                  {/* EVALUACIÓN DEL ASISTENTE VIRTUAL IA */}
+                  {/* COMPARACIÓN CON LA REFERENCIA (reglas del servicio de visión, no IA) */}
                   <div style={{
                     background: 'rgba(255, 90, 31, 0.08)',
                     border: '1px solid rgba(255, 90, 31, 0.25)',
@@ -1608,7 +1616,7 @@ export default function LiveCapture() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                       <Bot size={20} color="#FF5A1F" />
                       <strong style={{ fontSize: '13px', color: '#FF5A1F', textTransform: 'uppercase' }}>
-                        Diagnóstico del Asistente Virtual IA Basado en Datos Reales
+                        Comparación de cada variable con la referencia
                       </strong>
                     </div>
                     <div style={{ fontSize: '12px', color: '#D5DAE1', lineHeight: 1.5 }}>
@@ -1647,31 +1655,30 @@ export default function LiveCapture() {
                         Vincular evaluación a: {selectedAthlete}
                       </h4>
                       <span style={{ fontSize: '12px', color: '#A1A8B3' }}>
-                        Puntaje IPT: <strong style={{ color: '#FF5A1F' }}>{realAnalysisData.ipt_evaluation?.ipt_score ?? '—'} pts</strong> · Detección: <strong>{realAnalysisData.video_info?.detection_rate_pct}%</strong>
+                        IPT: <strong style={{ color: '#FF5A1F' }}>{realAnalysisData.ipt_evaluation?.ipt_score ?? 'sin IPT'}</strong> · Detección: <strong>{realAnalysisData.video_info?.detection_rate_pct}%</strong> · Factor de cámara lenta ×{slowMotionFactor}
                       </span>
                     </div>
 
-                    <button
-                      onClick={handleSaveRealSession}
-                      style={{
-                        height: '46px',
-                        padding: '0 24px',
-                        background: '#FF5A1F',
-                        color: '#050607',
-                        border: 'none',
-                        borderRadius: '14px',
-                        fontSize: '13px',
-                        fontWeight: '800',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        boxShadow: 'none'
-                      }}
-                    >
-                      <CheckCircle2 size={18} />
-                      <span>Guardar Sesión en Base de Datos ✓</span>
-                    </button>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px', maxWidth: '100%' }}>
+                      <button
+                        type="button"
+                        className="primary-button"
+                        onClick={handleSaveRealSession}
+                        disabled={!selectedVideoFile || saveState.status === 'uploading' || saveState.status === 'done'}
+                      >
+                        <CheckCircle2 size={18} aria-hidden="true" />
+                        <span>{saveState.status === 'uploading' ? `Guardando… ${saveState.percent} %`
+                          : saveState.status === 'done' ? 'Guardado' : 'Guardar video y sesión'}</span>
+                      </button>
+                      {!selectedVideoFile && <small style={{ color: '#A1A8B3' }}>Solo se guarda un video real del atleta.</small>}
+                      {saveState.message && (
+                        <small role={saveState.status === 'error' ? 'alert' : 'status'}
+                          style={{ color: saveState.status === 'error' ? 'var(--mh-bad)' : 'var(--mh-ok)', maxWidth: 320, textAlign: 'right' }}>
+                          {saveState.message}
+                          {saveState.status === 'done' && <> <button type="button" className="mh-link" onClick={() => navigate('/sessions')}>Ir a Sesiones</button></>}
+                        </small>
+                      )}
+                    </div>
                   </div>
 
                 </motion.div>

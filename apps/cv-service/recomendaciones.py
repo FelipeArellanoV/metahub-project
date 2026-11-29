@@ -9,6 +9,7 @@ Las sugerencias son apoyo al entrenador, no un diagnóstico ni una prescripción
 """
 
 from referencias import contexto_referencias
+from correcciones import CRITERIO, SIN_CORRECCION, correccion_para, plan_de_correccion
 
 ADVERTENCIA_GENERAL = (
     "Apoyo a la decisión del entrenador. No es diagnóstico ni prescripción clínica; "
@@ -123,6 +124,14 @@ LECTURA = {
 Z_SEVERIDAD_ALTA = 3.0
 
 
+def _correccion(variable, sentido):
+    """Corrección según el sentido del error (ADR-027); sin corrección asociada, se dice por qué."""
+    c = correccion_para(variable, sentido)
+    if c is None:
+        return {"sentido": sentido, "correccion": None, "sin_correccion": SIN_CORRECCION}
+    return {"sentido": sentido, "correccion": {**c, "criterio": CRITERIO}}
+
+
 def hallazgos_por_referencia(comparacion):
     """Un hallazgo por cada variable en estado "alteracion" y por cada asimetría que cumple el mismo criterio:
     más de 2 DE de la referencia y una diferencia mayor que el error del método (ADR-023)."""
@@ -142,10 +151,14 @@ def hallazgos_por_referencia(comparacion):
                 "n_eventos": v.get("n"), "metrica": clave, "estado_respaldo": "referencia_publicada",
                 "fuente": "Miyashiro et al. (2019), velocistas adultos varones, 2D, máxima velocidad.",
                 "interpretacion": LECTURA.get((clave, v.get("sentido")), "") + " " +
-                                  (v.get("nota_poblacion") or "") + " Hipótesis a verificar por el entrenador."})
+                                  (v.get("nota_poblacion") or "") + " Hipótesis a verificar por el entrenador." +
+                                  ("" if v.get("error_metodo") is not None else
+                                   " El error del método para esta variable aún no está medido frente a Kinovea."),
+                **_correccion(clave, v.get("sentido"))})
         bil = v.get("bilateral")
         err = v.get("error_metodo")
-        if (bil and v.get("estado") in ("dentro_de_referencia", "dentro_del_error_del_metodo", "alteracion")
+        if (bil and v.get("estado") in ("dentro_de_referencia", "dentro_del_error_del_metodo",
+                                        "dentro_de_la_variabilidad_entre_pasos", "alteracion")
                 and abs(bil["z"]) > Z_ALTERACION and (err is None or abs(bil["diferencia"]) > err)):
             hallazgos.append({
                 "id": f"simetria_{clave}", "tipo": "simetria",
@@ -158,7 +171,11 @@ def hallazgos_por_referencia(comparacion):
                 "fuente": "Sin umbral publicado de asimetría; se expresa en DE de Miyashiro et al. (2019).",
                 "interpretacion": (f"Pasos de una pierna {bil['pierna_a']} y de la otra {bil['pierna_b']} "
                                    "(con una cámara no se sabe cuál es la izquierda: confirmar en el video). ")
-                                  + NOTA_2D})
+                                  + NOTA_2D,
+                "sentido": "mayor" if bil["diferencia"] > 0 else "menor",
+                "correccion": {"objetivo": "asymmetry", "nombre": "Igualar ambas piernas",
+                               "que_corregir": "Confirmar en el video qué pierna difiere y trabajarla.",
+                               "criterio": CRITERIO}})
     hallazgos.sort(key=lambda h: -abs(h.get("z") or 0))
     return hallazgos
 
@@ -185,6 +202,7 @@ def generar_recomendaciones(ipt_eval, analisis_articular, video_info, edad):
         "confianza": confianza,
         "banda_edad": banda,
         "hallazgos": [],
+        "plan_correccion": [],
         "no_evaluado": _no_evaluado((ipt_eval or {}).get("comparacion_referencia") if isinstance(ipt_eval, dict) else None),
         "advertencia": ADVERTENCIA_GENERAL,
         "estado_validacion": "experimental_no_validado",
@@ -206,7 +224,11 @@ def generar_recomendaciones(ipt_eval, analisis_articular, video_info, edad):
     hallazgos = hallazgos_por_referencia(comparacion)
 
     base["hallazgos"] = hallazgos
+    base["plan_correccion"] = plan_de_correccion(hallazgos)
     base["disponible"] = True
+    if hallazgos and not base["plan_correccion"]:
+        base["mensaje"] = ("Las diferencias con la referencia no se asocian a una corrección técnica concreta "
+                           "(pueden deberse a la velocidad, la estatura o la edad). No se prescriben ejercicios.")
     if not hallazgos:
         base["mensaje"] = ("Ninguna variable comparable se alejó de la referencia más de 2 DE y del error del "
                            "método. Mantener el trabajo técnico y repetir la medición para observar la tendencia.")

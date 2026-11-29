@@ -164,3 +164,34 @@ if __name__ == '__main__':
             fails += 1; print('FAIL', t.__name__, repr(e)[:200]); traceback.print_exc()
     print(f'{len(tests)-fails} pasadas, {fails} falladas')
     sys.exit(1 if fails else 0)
+
+
+def test_recorte_lleva_los_puntos_al_cuadro_completo():
+    """ADR-032: si el cuadro completo no da pose, se busca en un recorte y los puntos vuelven a coordenadas
+    del cuadro completo."""
+    import numpy as np
+
+    class Punto:
+        def __init__(self, x, y):
+            self.x, self.y, self.visibility, self.presence = x, y, 0.9, 0.95
+
+    class Falso:
+        def __init__(self):
+            self.llamadas = []
+
+        def detect(self, imagen):
+            alto, ancho = imagen.numpy_view().shape[:2]
+            self.llamadas.append((ancho, alto))
+            if len(self.llamadas) == 1:                      # cuadro completo: no encuentra a nadie
+                return type("R", (), {"pose_landmarks": []})
+            return type("R", (), {"pose_landmarks": [[Punto(0.5, 0.5)] * 33]})
+
+    cuadro = np.zeros((2160, 3840, 3), dtype=np.uint8)
+    det = Falso()
+    lm, por_recorte = main.detectar_pose(det, cuadro, (1000, 1000, 1200, 1400))
+    assert por_recorte and det.llamadas[0] == (1920, 1080)   # el cuadro 4K se reduce para el detector
+    # caja 200x400 centrada en (1100, 1200) -> lado 640 -> recorte [780,1420] x [880,1520]
+    assert abs(lm[0].x * 3840 - 1100) < 1 and abs(lm[0].y * 2160 - 1200) < 1
+    assert lm[0].visibility == 0.9 and lm[0].presence == 0.95
+    sin_previa, rec = main.detectar_pose(Falso(), cuadro, None)
+    assert sin_previa is None and rec is False

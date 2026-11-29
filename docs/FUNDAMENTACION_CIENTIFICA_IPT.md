@@ -1,58 +1,63 @@
-# 🔬 Fundamentación Analítica y Científica del IPT (MetaHub UCT)
-**Proyecto de Título:** Plataforma Web Progresiva para el Seguimiento Longitudinal de la Técnica de Carrera en Atletismo Escolar  
-**Autores:** Felipe Arellano Vargas & Sofía Henríquez Soto  
-**Profesor Guía:** Dr. Marcos Lévano — Universidad Católica de Temuco (UCT)
+# Fundamentación científica del IPT y de la detección de fallas
 
----
+**Proyecto de título:** Plataforma Web Progresiva para el Seguimiento Longitudinal de la Técnica de Carrera en Atletismo Escolar
+**Autores:** Felipe Arellano Vargas y Sofía Henríquez Soto · **Profesor guía:** Dr. Marcos Lévano (UCT)
+**Versión:** IPT v3, actualizada el 25-11-2026. El detalle técnico está en ADR-023, ADR-024, ADR-027, ADR-028 y ADR-029.
 
-## 1. Definición Matemática y Dimensional del IPT
+## 1. Qué mide y frente a qué
+MetaHub mide cada paso del sprint en el contacto, el despegue y el recobro. Compara la media de cada variable con la de velocistas publicada por Miyashiro et al. (2019): 79 velocistas varones, video 2D sagital a 300 Hz, tramo de máxima velocidad. Es la referencia disponible con la misma vista, fase y convención de ángulos. Para cada variable se calcula:
 
-El **Índice de Perfeccionamiento Técnico (IPT)** se define formalmente como una combinación lineal convexa y acotada en el intervalo $[0, 100]$:
+$$z = \frac{\bar{x}_{\text{atleta}} - \mu_{\text{ref}}}{\sigma_{\text{ref}}}$$
 
-$$\text{IPT} = 0.40 \cdot S_{\text{propulsión}} + 0.35 \cdot S_{\text{recobro}} + 0.25 \cdot S_{\text{simetría}}$$
+## 2. Cuándo hay una falla
+Una variable es falla solo si cumple tres condiciones a la vez:
+1. Se aleja más de 2 DE de la referencia (|z| > 2).
+2. La diferencia supera el error del método: 14,6° en el piloto frente a Kinovea.
+3. El IC 95 % de la media de los pasos queda entero más allá del límite de 2 DE (ADR-029).
 
-Donde:
-* $\sum_{i=1}^{3} w_i = 0.40 + 0.35 + 0.25 = 1.0$ (Convexidad matemática garantizada).
-* Cada sub-score $S_i \in [0, 100]$ evalúa la desviación cinemática respecto a intervalos angulares de referencia. Solo el umbral de flexión de rodilla del recobro tiene respaldo parcial; el resto son decisiones de diseño a calibrar (respaldo y estado de cada parámetro en `docs/adr/ADR-016-parametros-del-ipt-y-respaldo.md`).
+Cada condición elimina una fuente distinta de falsos positivos:
+- la primera, la variación normal entre velocistas;
+- la segunda, el error de la medición 2D;
+- la tercera, la variación entre los pasos del mismo video.
 
----
+## 3. El IPT v3
+$$\text{IPT} = 100 - 10 \cdot \sqrt{\tfrac{1}{m}\textstyle\sum_{i=1}^{m} z_i^2}$$
 
-## 2. Bibliografía y Respaldo Científico por Componente
+- **Escala:** la del Gait Deviation Index (Schwartz y Rozumalski, 2008). 100 es igual a la media de referencia y cada 10 puntos equivalen a 1 DE de alejamiento promedio.
+- **Agregación:** la del Gait Profile Score (Baker et al., 2009). Raíz cuadrática media **sin ponderaciones**, acompañada del perfil por variable para ver qué explica el puntaje.
+- **Incertidumbre:** IC 95 % por remuestreo de los pasos (bootstrap; Efron y Tibshirani, 1993). Un cambio entre sesiones es real solo si los intervalos no se superponen. Cuando se mida el MDC95 en la validación, ese será el umbral.
+- **Aporte propio, por validar:** la selección de las 9 variables y la adaptación al sprint 2D.
 
-### A. Sector 1: Propulsión y Triple Extensión ($w_1 = 0.40$ · Rango Óptimo: $165^\circ - 175^\circ$)
-* **Citas Bibliográficas:**
-  * **Mann, R., & Sprague, P. (1980, 1983).** *A kinetic analysis of the ground leg during sprint running.* Research Quarterly for Exercise and Sport.
-  * **Mann, R. (2011).** *The Mechanics of Sprinting and Hurdling.* Compendio biomecánico de USA Track & Field (USATF).
-  * **Weyand, P. G., Sternlight, D. B., Bellizzi, M. J., & Wright, S. (2000).** *Faster top running speeds are achieved with greater ground forces not more rapid leg movements.* Journal of Applied Physiology, 89(5), 1991-1999.
-* **Justificación Biomecánica:**
-  La velocidad máxima en velocistas está determinada predominantemente por la magnitud y orientación de la fuerza de reacción del suelo (*Ground Reaction Force - GRF*) aplicada en un tiempo de contacto mínimo. La triple extensión coordinada (tobillo, rodilla, cadera) transfiere la energía elástica de la cadena posterior. Despegues con ángulos $<155^\circ$ truncan la aceleración horizontal, mientras que hiperextensiones $>178^\circ$ retrasan el inicio de la siguiente fase oscilatoria.
+## 4. La corrección
+La corrección depende del sentido del error, no solo de la variable (ADR-027). Por ejemplo, un pie que apoya muy por delante de la cadera pide trabajo de apoyo bajo la cadera, y un pie más cerca que la referencia no pide nada. La tabla variable × sentido → objetivo es criterio de entrenamiento y debe revisarla un profesional. Los objetivos se priorizan por |z|.
 
----
+## 5. Preguntas esperables de la comisión
 
-### B. Sector 2: Vuelo y Flexión de Recobro ($w_2 = 0.35$ · Rango Óptimo: $\le 65^\circ - 70^\circ$)
-* **Citas Bibliográficas:**
-  * **Dillman, C. J. (1975).** *Kinematic analyses of running.* Exercise and Sport Sciences Reviews, 3(1), 193-218.
-  * **Hay, J. G. (1993).** *The Biomechanics of Sports Techniques.* Prentice-Hall.
-* **Justificación Física (Ley del Momento de Inercia):**
-  La inercia rotacional de la extremidad inferior respecto a la articulación coxofemoral (cadera) está regida por:
-  $$I = \int r^2 \, dm \approx m \cdot r^2$$
-  Al producirse una flexión activa de rodilla aguda ($\le 65^\circ-70^\circ$, talón próximo a la tuberosidad isquiática), el radio de giro efectivo ($r$) de la masa distal de la pierna y calzado se reduce drásticamente. Al estar elevado al cuadrado ($r^2$), el momento de inercia se reduce a aproximadamente $\frac{1}{4}$ del valor con pierna extendida, facilitando una oscilación pendular anterior veloz con un mínimo consumo de glucógeno y menor fatiga del psoas ilíaco.
+**¿El IPT está validado?**
+Todavía no. Usa métodos publicados (GDI, GPS y bootstrap) y una referencia publicada, pero su adaptación al sprint 2D se validará con el protocolo de `docs/PROTOCOLO_VALIDACION.md`:
+- validez por paso frente a Kinovea (Bland-Altman e ICC);
+- fiabilidad test-retest (ICC, SEM y MDC95);
+- concordancia de las fallas con un profesional (kappa).
 
----
+Los criterios de aceptación se fijaron antes de los datos.
 
-### C. Sector 3: Simetría Bilateral de Zancada ($w_3 = 0.25$ · Rango Óptimo: $\ge 92\%$)
-* **Citas Bibliográficas:**
-  * **Carpes, F. P., Mota, C. B., & Faria, I. E. (2010).** *On the bilateral asymmetry during running and cycling – A review considering leg preference.* Physical Therapy in Sport, 11(4), 136-142.
-  * **Zifchock, R. A., Davis, I., Higginson, J., & Royer, T. (2008).** *The symmetry angle: A novel, robust method of quantifying asymmetry.* Gait & Posture, 27(4), 622-627.
-* **Justificación Clínica y Preventiva en Escolares:**
-  Asimetrías bilaterales superiores al $8\%-10\%$ (simetría $<90\%-92\%$) se consideran en la literatura un indicador a vigilar. Carpes et al. (2010) advierten, sin embargo, que la relación entre asimetría y lesión en carrera no está claramente establecida y debe interpretarse con cautela. Los umbrales de este documento (8%-10%, 92%) son criterios de trabajo del proyecto y **no** provienen de una fuente que los valide; no se afirma que la asimetría sea un factor predictivo de lesión en escolares.
+**¿Por qué no usar pesos, como el IPT v1?**
+Porque los pesos 40/35/25 del v1 no tenían respaldo empírico. La agregación sin pesos del GPS es la práctica publicada en análisis de la marcha, y el perfil por variable muestra qué explica el puntaje sin decidir de antemano qué importa más.
 
----
+**¿Es válido comparar escolares con velocistas adultos?**
+Es la limitación principal y se declara en cada resultado. No existe una referencia escolar equivalente con la misma vista y fase. Por eso las fallas se presentan como hipótesis y el uso principal es seguir al mismo atleta en el tiempo, donde la referencia funciona como escala común.
 
-## 3. Guion de Respuesta y Defensa ante la Comisión Evaluadora
+**¿Cómo evitan marcar fallas por error de medición?**
+Con las tres condiciones de la sección 2 y con los controles de calidad del video: si el video no sirve, no se juzga. Con 2 DE, cerca del 4,6 % de los velocistas de referencia queda fuera en cada variable. La tasa real de falsos positivos se estimará con los datos de la validación.
 
-> **Pregunta esperada:**  
-> *«¿Cuál es la validez del IPT? ¿Por qué no utilizar un simple promedio aritmético entre los ángulos detectados?»*
->
-> **Respuesta recomendada:**  
-> *"Un promedio simple asignaría erróneamente el mismo peso a una fase propulsiva que a una compensación postural. En la literatura cinemática (Weyand et al., Ralph Mann), la fuerza horizontal de empuje es el principal determinante de la velocidad punta, por lo que representa el 40% del IPT. A su vez, el 35% del recobro se plantea como criterio de diseño a partir de la mecánica del recobro, y el 25% restante a la simetría bilateral, cuyo índice se discute en Carpes (2010) y Zifchock (2008). La literatura respalda los principios generales (Weyand et al., 2000; Mann y Sprague, 1980), pero los pesos (40/35/25) y los umbrales numéricos son decisiones de diseño del equipo, aún sin validación empírica ni calibración en escolares; su validación está planificada para la Etapa 4. Dillman (1975) no pudo verificarse y debe confirmarse antes de citarlo."*
+**¿Por qué no usan los rótulos izquierda y derecha de MediaPipe?**
+Porque en vista lateral el modelo los intercambia. Las piernas se identifican como A y B por alternancia de pasos, y la simetría se calcula entre ellas.
+
+## Antecedente: el IPT v1 (reemplazado)
+La primera versión combinaba tres sectores con pesos fijos (0,40 propulsión, 0,35 recobro y 0,25 simetría) y rangos "óptimos" de diseño, como 165° a 175° al despegue o 65° a 70° en el recobro. Los pesos y la mayoría de los rangos no tenían una fuente que los validara (ADR-016), y la simetría usaba rótulos izquierda/derecha poco fiables. El v1 se conserva solo para leer sesiones antiguas: no es comparable con el v3.
+
+## Referencias
+- Baker R, McGinley JL, Schwartz MH, et al. The Gait Profile Score and Movement Analysis Profile. Gait Posture. 2009;30(3):265-269.
+- Efron B, Tibshirani RJ. An Introduction to the Bootstrap. Chapman & Hall; 1993.
+- Miyashiro K, Nagahara R, Yamamoto K, Nishijima T. Kinematics of maximal speed sprinting with different running speed, leg length, and step characteristics. Front Sports Act Living. 2019;1:37.
+- Schwartz MH, Rozumalski A. The Gait Deviation Index: a new comprehensive index of gait pathology. Gait Posture. 2008;28(3):351-357.
