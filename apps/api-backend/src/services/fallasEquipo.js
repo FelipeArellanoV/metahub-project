@@ -17,6 +17,16 @@ const hallazgosDe = a => {
   }));
 };
 
+/**
+ * ¿El análisis permite juzgar la técnica? No, si no está disponible o si no se pudo comparar ninguna variable
+ * (por ejemplo, un trote): en ese caso el atleta no es "sin fallas", sino "no evaluable", con su motivo.
+ */
+function evaluacionDe(rec) {
+  if (!rec || typeof rec !== 'object' || !rec.disponible) return { disponible: false, motivo: rec?.motivo_no_disponible || null };
+  if (rec.sin_comparacion) return { disponible: false, motivo: rec.mensaje || null };
+  return { disponible: true, motivo: null };
+}
+
 async function fallasEquipo(user) {
   const propios = (await access.list(user)).filter(a => a.canEdit);
   const pool = getPool();
@@ -42,12 +52,11 @@ async function fallasEquipo(user) {
     return {
       id: a.id, name: a.name, age: a.age,
       sesion: s ? { id: s.id, fecha: s.sessionDate, ipt: s.iptScore, version: s.analysis.version || null } : null,
-      disponible: Boolean(rec && rec.disponible),
-      motivo: rec && !rec.disponible ? rec.motivo_no_disponible || null : null,
+      ...evaluacionDe(rec),
       hallazgos: s ? hallazgosDe(s.analysis) : [],
       carga: s ? cargas.get(Number(s.id)) || null : null
     };
   });
 }
 
-module.exports = { fallasEquipo, hallazgosDe };
+module.exports = { fallasEquipo, hallazgosDe, evaluacionDe };

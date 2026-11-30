@@ -431,12 +431,13 @@ export default function Athletes() {
                 type="button"
                 className="primary-button"
                 onClick={() => {
+                  const id = selectedAthlete.id;
                   setSelectedAthlete(null);
-                  navigate('/calendar');
+                  navigate('/calendar?athlete=' + encodeURIComponent(id));
                 }}
               >
                 <Calendar size={16} />
-                Planificar sesión
+                Plan de entrenamiento
               </button>
             </div>
           </motion.div>

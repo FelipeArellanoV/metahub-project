@@ -10,6 +10,7 @@ Las sugerencias son apoyo al entrenador, no un diagnóstico ni una prescripción
 
 from referencias import contexto_referencias
 from correcciones import CRITERIO, SIN_CORRECCION, correccion_para, plan_de_correccion
+from evidencia import ASIMETRIA, BIBLIOGRAFIA, VERSION as VERSION_EVIDENCIA
 
 ADVERTENCIA_GENERAL = (
     "Apoyo a la decisión del entrenador. No es diagnóstico ni prescripción clínica; "
@@ -122,6 +123,9 @@ LECTURA = {
     ("frecuencia_paso_hz", "menor"): "Menos pasos por segundo que en la referencia (depende de la velocidad).",
 }
 Z_SEVERIDAD_ALTA = 3.0
+# Estados de una variable que sí se comparó con la referencia (con o sin falla).
+ESTADOS_COMPARADOS = ("alteracion", "dentro_de_referencia", "dentro_del_error_del_metodo",
+                      "dentro_de_la_variabilidad_entre_pasos")
 
 
 def _correccion(variable, sentido):
@@ -173,9 +177,11 @@ def hallazgos_por_referencia(comparacion):
                                    "(con una cámara no se sabe cuál es la izquierda: confirmar en el video). ")
                                   + NOTA_2D,
                 "sentido": "mayor" if bil["diferencia"] > 0 else "menor",
-                "correccion": {"objetivo": "asymmetry", "nombre": "Igualar ambas piernas",
-                               "que_corregir": "Confirmar en el video qué pierna difiere y trabajarla.",
-                               "criterio": CRITERIO}})
+                # Sin ejercicios: la asimetría no se asoció con rendimiento ni lesiones (ADR-033).
+                "correccion": None,
+                "sin_correccion": ASIMETRIA["texto"],
+                "evidencia": {"relevancia": {**ASIMETRIA, "citas": [{"id": r, **BIBLIOGRAFIA[r]}
+                                                                      for r in ASIMETRIA["referencias"]]}}})
     hallazgos.sort(key=lambda h: -abs(h.get("z") or 0))
     return hallazgos
 
@@ -224,14 +230,23 @@ def generar_recomendaciones(ipt_eval, analisis_articular, video_info, edad):
     hallazgos = hallazgos_por_referencia(comparacion)
 
     base["hallazgos"] = hallazgos
-    base["plan_correccion"] = plan_de_correccion(hallazgos)
+    base["plan_correccion"] = plan_de_correccion(hallazgos, banda.get("edad"))
+    base["version_evidencia"] = VERSION_EVIDENCIA
     base["disponible"] = True
     if hallazgos and not base["plan_correccion"]:
         base["mensaje"] = ("Las diferencias con la referencia no se asocian a una corrección técnica concreta "
                            "(pueden deberse a la velocidad, la estatura o la edad). No se prescriben ejercicios.")
-    if not hallazgos:
-        base["mensaje"] = ("Ninguna variable comparable se alejó de la referencia más de 2 DE y del error del "
-                           "método. Mantener el trabajo técnico y repetir la medición para observar la tendencia.")
+    comparadas = [v for v in comparacion.values() if isinstance(v, dict) and v.get("estado") in ESTADOS_COMPARADOS]
+    if not hallazgos and not comparadas:
+        # Nada se pudo comparar (por ejemplo, un trote o apoyos irregulares): no es lo mismo que "sin fallas".
+        motivos = sorted({v.get("motivo") for v in comparacion.values() if isinstance(v, dict) and v.get("motivo")})
+        base["sin_comparacion"] = True
+        base["mensaje"] = ("No se pudo comparar ninguna variable con la referencia, así que este video no permite "
+                           "juzgar la técnica. " + (" ".join(motivos) if motivos else ""))
+    elif not hallazgos:
+        cuantas = "La única variable comparada no se alejó" if len(comparadas) == 1 else             f"Ninguna de las {len(comparadas)} variables comparadas se alejó"
+        base["mensaje"] = (f"{cuantas} de la referencia más de 2 DE y del error del método. Mantener el trabajo "
+                           "técnico y repetir la medición para observar la tendencia.")
     if banda["etiqueta"] is None:
         base["advertencia"] += " " + banda["nota"]
     return base

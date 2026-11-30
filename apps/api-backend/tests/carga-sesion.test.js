@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { validar, ZONAS } = require('../src/services/cargaSesion');
-const { hallazgosDe } = require('../src/services/fallasEquipo');
+const { hallazgosDe, evaluacionDe } = require('../src/services/fallasEquipo');
 
 test('la carga acepta RPE entero de 0 a 10 y molestia de la lista', () => {
   assert.deepEqual(validar({ rpe: '7', molestia: 'isquiotibiales', nota: '  tirón leve  ' }),
@@ -27,4 +27,12 @@ test('las fallas del equipo salen solo de recomendaciones disponibles y conserva
   assert.equal(h[1].correccion, null);
   assert.deepEqual(hallazgosDe({ recomendaciones: { disponible: false, hallazgos: [{ id: 'x' }] } }), []);
   assert.deepEqual(hallazgosDe(null), []);
+});
+
+test('un análisis en que no se comparó ninguna variable no cuenta como "sin fallas" en el plan del equipo', () => {
+  assert.deepEqual(evaluacionDe({ disponible: true, sin_comparacion: true, mensaje: 'No se pudo comparar ninguna variable.' }),
+    { disponible: false, motivo: 'No se pudo comparar ninguna variable.' });
+  assert.deepEqual(evaluacionDe({ disponible: true, hallazgos: [] }), { disponible: true, motivo: null });
+  assert.deepEqual(evaluacionDe({ disponible: false, motivo_no_disponible: 'Baja confianza.' }), { disponible: false, motivo: 'Baja confianza.' });
+  assert.equal(evaluacionDe(null).disponible, false);
 });

@@ -6,6 +6,7 @@ import {Link,useSearchParams} from 'react-router-dom';
 import {ArrowLeft,Download} from 'lucide-react';
 import {Layout,PageHeader} from '../components/UI.jsx';
 import {SkeletonList} from '../components/Motion.jsx';
+import {RespaldoEvidencia} from '../components/Evidencia.jsx';
 import {EvolucionIpt,LecturaIpt,PerfilIpt,f1} from '../components/GraficosIpt.jsx';
 import {clubRequest} from '../services/roster.js';
 import api from '../services/api.js';
@@ -21,7 +22,7 @@ const ESTADO_REVISION={pending:'Pendiente de revisión',reviewed:'Revisada',requ
 const CONFIANZA={alta:'Alta',media:'Media',baja:'Baja'};
 
 function PorQueSeccion({analysis}){
- return <section className="informe-seccion"><h2>Interpretación y foco</h2><PorQue analysis={analysis}/></section>;
+ return <section className="informe-seccion"><h2>Interpretación y foco</h2><PorQue analysis={analysis}/><RespaldoEvidencia analysis={analysis}/></section>;
 }
 
 export default function InformeSesion(){

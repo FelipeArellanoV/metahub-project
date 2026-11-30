@@ -1,7 +1,7 @@
 // Lectura común del análisis de una sesión (ADR-023). La usan el Inicio y Ejercicios del entrenador y el
 // Portal del atleta, para que las dos vistas muestren el mismo "último análisis" con los mismos datos.
 
-import { diferenciasEntre, tablaVariables } from './detalleAnalisis.js';
+import { diferenciasEntre, evaluable, tablaVariables } from './detalleAnalisis.js';
 import { versionIpt } from './informeIpt.js';
 
 const tieneAnalisis = s => Boolean(s && s.analysis && typeof s.analysis === 'object');
@@ -53,13 +53,16 @@ export function resumenDeAnalisis(sesion) {
 // "No confirmada por los pasos" no cuenta: la media sigue fuera de 2 DE, solo que la variación no permite afirmarlo.
 const ESTADOS_SIN_FALLA = new Set(['dentro_de_referencia', 'dentro_del_error_del_metodo']);
 
-/** Análisis anterior al de `sesion`, de la misma versión del IPT (las sesiones llegan de la más reciente a la más antigua). */
+/**
+ * Análisis anterior al de `sesion`, de la misma versión del IPT y evaluable (las sesiones llegan de la más reciente a la
+ * más antigua). Un análisis en que nada se pudo comparar no sirve para decir si una falla mejoró.
+ */
 export function analisisAnteriorComparable(sessions, sesion) {
   const lista = sessions || [];
   const i = lista.indexOf(sesion);
   if (!sesion?.analysis || i < 0) return null;
   const v = versionIpt(sesion.analysis);
-  return lista.slice(i + 1).find(s => tieneAnalisis(s) && versionIpt(s.analysis) === v)?.analysis || null;
+  return lista.slice(i + 1).find(s => tieneAnalisis(s) && versionIpt(s.analysis) === v && evaluable(s.analysis))?.analysis || null;
 }
 
 /** Lectura breve del cambio de una variable entre dos análisis. */

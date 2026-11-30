@@ -432,10 +432,11 @@ html{scrollbar-color:var(--mh-line) var(--mh-bg)}
 .mh-field select{width:100%;min-height:44px;border-radius:12px;font-weight:600}
 .mh-compare-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;padding:14px 16px;border-radius:20px;background:var(--mh-surface);border:1px solid var(--mh-card-line)}
 .mh-compare-hero{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 18px;margin-bottom:18px;padding:18px;border-radius:24px;background:var(--mh-surface);border:1px solid var(--mh-card-line)}
-.mh-compare-side{display:flex;flex-direction:column;gap:6px}
+.mh-compare-side{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%}
 .mh-kicker.is-muted{color:var(--mh-muted)}
 .mh-compare-score{font-family:var(--mh-display);font-weight:800;font-size:clamp(56px,15vw,88px);line-height:.85;color:var(--mh-text)}
 .mh-compare-score.is-before{color:var(--mh-faint);font-size:clamp(40px,10vw,56px)}
+.mh-compare-noipt{font-size:12px;color:var(--mh-muted)}
 .mh-compare-arrow{font-size:28px;color:var(--mh-faint);padding-bottom:8px}
 .mh-compare-hero .mh-chip{margin-left:auto;align-self:center;font-size:14px}
 .mh-delta-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
@@ -553,3 +554,80 @@ html{scrollbar-color:var(--mh-line) var(--mh-bg)}
 .mh-text-action{display:inline-flex;min-height:40px;align-items:center;background:transparent!important;border:0!important;padding:0 4px!important;font-size:13px}
 [data-theme] .feature-pill{border-radius:999px;font-weight:600}
 .feature-page .collab-grid>.panel-card,.feature-page .feature-review-card{border-top:1px solid var(--mh-card-line)}
+.mh-drill-refs{margin:6px 0 0;padding-left:18px;font-size:12px;display:grid;gap:4px;overflow-wrap:anywhere}
+/* Portal: entrenamiento de hoy */
+.mh-hoy{display:grid;gap:12px}
+.mh-hoy-avance{display:grid;gap:6px}
+.mh-hoy-lista{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.mh-hoy-lista label{display:flex;gap:12px;align-items:flex-start;min-height:48px;padding:12px 14px;border-radius:14px;background:var(--mh-surface-2);border:1px solid var(--mh-card-line);cursor:pointer}
+.mh-hoy-lista input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--mh-accent)}
+.mh-hoy-lista span{display:grid;gap:3px;font-size:14px}
+.mh-hoy-lista small{color:var(--mh-text-2);font-size:12.5px}
+.mh-hoy-lista small.is-late{color:var(--mh-bad,#ff6b5b);font-weight:600}
+.mh-hoy-lista .is-done strong{text-decoration:line-through;color:var(--mh-text-2)}
+.mh-hoy-hechas summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center;color:var(--mh-text-2)}
+
+/* Calendario del plan de entrenamiento (ADR-035) */
+.mh-block-plan:has(> .mh-block-head:last-child){display:none}
+.mh-cal-pagina{display:grid;gap:16px;min-width:0}
+.mh-cal-alumno{max-width:420px;margin-bottom:16px}
+.mh-cal{display:grid;gap:12px;min-width:0}
+.mh-cal-barra{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mh-seg{display:inline-flex;padding:3px;border-radius:12px;background:var(--mh-surface-2)}
+.mh-seg button{min-height:38px;padding:0 16px;border:0;border-radius:10px;background:transparent;color:var(--mh-muted);font:600 14px inherit;font-family:inherit;cursor:pointer}
+.mh-seg button[aria-pressed="true"]{background:var(--mh-surface);color:var(--mh-text);box-shadow:0 1px 2px #0003}
+.mh-cal-hoy-btn{min-height:38px;padding:0 12px;border:1px solid var(--mh-line);border-radius:10px;background:transparent;color:var(--mh-accent-text);font-weight:600;font-family:inherit;cursor:pointer}
+.mh-cal-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:14px;text-align:center}
+.mh-cal-nav small{color:var(--mh-muted);font-weight:500}
+.mh-cal-mes-nombre{text-transform:capitalize}
+.mh-cal-flecha{display:inline-grid;place-items:center;width:40px;height:40px;flex:none;border:0;border-radius:12px;background:var(--mh-surface-2);color:var(--mh-text);cursor:pointer}
+.mh-cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;justify-items:center}
+.mh-cal-cab{font-size:12px;font-weight:600;color:var(--mh-muted)}
+.mh-cal-dia{position:relative;display:grid;place-items:center;width:100%;max-width:48px;aspect-ratio:1;border-radius:50%;border:2px solid var(--mh-line);background:transparent;color:var(--mh-text);font:600 14px inherit;font-family:inherit;text-decoration:none;cursor:pointer;transition:transform .15s}
+.mh-cal-dia:active{transform:scale(.94)}
+.mh-cal-dia.is-libre{border-color:transparent;color:var(--mh-faint)}
+.mh-cal-dia.is-hecho{background:var(--mh-accent);border-color:var(--mh-accent);color:var(--mh-accent-ink)}
+.mh-cal-dia.is-parcial{border-color:var(--mh-accent);background:linear-gradient(to top,var(--mh-accent) 50%,transparent 50%);color:var(--mh-text)}
+.mh-cal-dia.is-no_cumplido{border-color:var(--mh-bad);border-style:dashed;color:var(--mh-muted)}
+.mh-cal-dia.is-pendiente{border-color:var(--mh-accent)}
+.mh-cal-dia.is-futuro{border-color:var(--mh-text-2);border-style:solid;opacity:.85}
+.mh-cal-dia.is-hoy{box-shadow:0 0 0 3px var(--mh-bg),0 0 0 5px var(--mh-accent-text)}
+.mh-cal-dia.is-elegida:not(.is-hoy){box-shadow:0 0 0 3px var(--mh-bg),0 0 0 5px var(--mh-text-2)}
+.mh-cal-dia.is-fuera{opacity:.35}
+.mh-cal-dia.is-compacta{max-width:42px;font-size:13px}
+.mh-cal-punto{position:absolute;right:-2px;top:-2px;display:grid;place-items:center;min-width:8px;height:8px;border-radius:999px;background:var(--mh-accent-text)}
+.mh-cal-punto:has(svg){min-width:18px;height:18px;background:var(--mh-data);color:#fff}
+.mh-cal-dia.is-hecho .mh-cal-punto:not(:has(svg)){display:none}
+.mh-cal-leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0;padding:0;list-style:none;font-size:12px;color:var(--mh-muted)}
+.mh-cal-leyenda li{display:flex;align-items:center;gap:6px}
+.mh-cal-mini{width:12px;height:12px;border-radius:50%;border:2px solid var(--mh-line);box-sizing:border-box}
+.mh-cal-mini.is-hecho{background:var(--mh-accent);border-color:var(--mh-accent)}
+.mh-cal-mini.is-parcial{border-color:var(--mh-accent);background:linear-gradient(to top,var(--mh-accent) 50%,transparent 50%)}
+.mh-cal-mini.is-no_cumplido{border-color:var(--mh-bad);border-style:dashed}
+.mh-cal-mini.is-futuro{border-color:var(--mh-text-2)}
+.mh-cal-detalle{display:grid;gap:8px;padding-top:4px}
+.mh-cal-titulo-dia{margin:0;font-size:15px;font-weight:600;color:var(--mh-text)}
+.mh-cal-lista .mh-cal-dosis{color:var(--mh-accent-text);font-weight:600}
+.mh-cal-ico{vertical-align:-2px;margin-right:6px;color:var(--mh-data)}
+.mh-cal-link{font-size:13px;font-weight:600;color:var(--mh-accent-text)}
+.mh-cal-nota{font-size:12.5px;color:var(--mh-muted);padding:0 4px}
+.mh-cal-portal{display:grid;gap:12px;padding:16px;border-radius:20px;background:var(--mh-surface);border:1px solid var(--mh-card-line)}
+.mh-cal-ver{justify-self:start}
+.mh-cal-meta{margin:0;font-size:14px;line-height:1.45;color:var(--mh-text-2)}
+.mh-cal-resumen,.mh-cal-editor{display:grid;gap:12px}
+.mh-cal-resumen .btn-outline-sm{justify-self:start}
+.mh-cal-vacio{display:grid;gap:10px;justify-items:start}
+.mh-cal-vacio p{margin:0}
+.mh-cal-sugerido{display:grid;gap:8px;justify-items:start;padding:12px;border-radius:14px;background:var(--mh-surface-2)}
+.mh-cal-ejercicios{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.mh-cal-ejercicios>li{display:grid;gap:8px;padding:12px;border-radius:14px;border:1px solid var(--mh-line)}
+.mh-cal-ej-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;font-size:14px}
+.mh-cal-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.main-content .panel-card .mh-cal-dias button{min-height:40px;border-radius:10px;border:1px solid var(--mh-line);background:transparent;color:var(--mh-text-2);font-weight:700;font-family:inherit;cursor:pointer}
+.main-content .panel-card .mh-cal-dias button[aria-pressed="true"]{background:var(--mh-accent);border-color:var(--mh-accent);color:var(--mh-accent-ink)}
+.mh-cal-campos{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:10px}
+.mh-cal-historial summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center;color:var(--mh-text-2)}
+.mh-cal-historial ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.mh-cal-historial li{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:var(--mh-surface);font-size:14px}
+.mh-cal-historial li span{font-size:12.5px;color:var(--mh-muted)}
+@media (prefers-reduced-motion:reduce){.mh-cal-dia{transition:none}.mh-cal-dia:active{transform:none}}

@@ -88,7 +88,7 @@ test('el atleta y el entrenador ven los mismos hallazgos y los mismos ejercicios
   assert.ok(ej.includes('D-08') && ej.includes('D-01'), 'talón bajo en el recobro -> talón al glúteo y skipping A');
   assert.ok(ej.indexOf('D-08') < ej.indexOf('D-05'), 'primero lo que más se aleja de la referencia (|z| mayor)');
   const apoyo = ejerciciosParaHallazgos([{ id: 'x', z: 4, correccion: { objetivo: 'overstriding' } }]).map(d => d.id);
-  assert.deepEqual(apoyo, ['D-11', 'D-05']);                          // a igual urgencia, iniciación antes que avanzado
+  assert.deepEqual(apoyo, ['D-11', 'D-05', 'D-12']);                        // a igual urgencia, iniciación antes que avanzado
   assert.deepEqual(ejerciciosParaHallazgos([]), []);              // sin hallazgos no se sugieren ejercicios
   assert.match(dosisPara({ dosingByCat: { 'Sub-16': '3x8' } }, bandaDeEdad(15)), /3x8/);
   assert.match(dosisPara({ dosingByCat: {} }, bandaDeEdad(30)), /entrenador/);

@@ -11,7 +11,7 @@ El resto de este documento es el backlog original del 26-10-2026. Lo que cambió
 
 | Tarea | Estado | Dónde |
 |---|---|---|
-| 1. Asistente con IA | Pendiente. Se decidió un asistente **híbrido**: las reglas detectan y Claude solo explica, sin enviar datos identificables de menores. No se usará Gemini | ADR-009 |
+| 1. Asistente con IA | Hecho el 2026-11-29: asistente **híbrido**. Las reglas detectan; Claude explica y cita solo la base de evidencia verificada, sin datos identificables de menores. Falta la validación con expertos | ADR-009, ADR-033 |
 | 2. Ejercicios según las fallas | Hecho: corrección según el sentido del error, plan priorizado por \|z\|, dosis por banda de edad y seguimiento entre sesiones | ADR-018, ADR-027 |
 | 3. Comparador lado a lado | Hecho: esqueleto real de MediaPipe sobre los dos videos y cambio por variable con criterio de IC | ADR-026 |
 | 4. Registro de fatiga (RPE) | Hecho: RPE CR-10 de la sesión y molestias, con avisos al entrenador | ADR-030 |

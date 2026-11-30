@@ -1,7 +1,7 @@
 // Fotogramas clave e historia técnica (ADR-031).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anguloInterior, piernaDeApoyo, pasoTipico, instanteRecobro, fotogramasDeAnalisis } from '../src/services/fotogramasClave.js';
+import { anguloInterior, piernaDeApoyo, pasoTipico, instanteRecobro, fotogramasDeAnalisis, etiquetaEvento } from '../src/services/fotogramasClave.js';
 import { historiaTecnica, estadoVariable } from '../src/services/historiaTecnica.js';
 
 test('el ángulo interior se mide en píxeles y vale 180° con la pierna recta', () => {
@@ -77,6 +77,8 @@ test('la historia técnica sigue cada falla: detectada, ejercicios asignados y s
   assert.deepEqual(h.ejercicios, { total: 2, completados: 1 });            // solo los ejercicios de ese objetivo
   // Sigue confirmada con un |z| algo menor: persiste (la baja puede ser ruido).
   assert.equal(historiaTecnica([ses(1, '2026-10-01', 'alteracion', 5.1), ses(2, '2026-11-01', 'alteracion', 4.0)])[0].situacion, 'persiste');
+  // Detectada solo en la última sesión evaluada: es nueva, no «persiste».
+  assert.equal(historiaTecnica([ses(1, '2026-10-01', 'no_comparable', null), ses(2, '2026-11-01', 'alteracion', 3.9)])[0].situacion, 'nueva');
   // Ya no se confirma por los pasos: mejorando.
   assert.equal(historiaTecnica([ses(1, '2026-10-01', 'alteracion', 5.1), ses(2, '2026-11-01', 'dentro_de_la_variabilidad_entre_pasos', 2.4, false)])[0].situacion, 'mejora');
   // La última sesión no la pudo evaluar: no se da por corregida.
@@ -86,4 +88,11 @@ test('la historia técnica sigue cada falla: detectada, ejercicios asignados y s
   assert.equal(historiaTecnica([sinCorr(ses(1, '2026-10-01', 'alteracion', 2.9)), sinCorr(ses(2, '2026-11-01', 'alteracion', 2.9))])[0].situacion, 'sin_correccion');
   assert.deepEqual(historiaTecnica([]), []);
   assert.equal(estadoVariable({}, 'x').clase, 'sin_dato');
+});
+
+test('comparación por evento: cada video dice su paso, su medida, la referencia y el estado, o por qué falta', () => {
+  const info = { paso: 4, etiqueta: 'Rodilla al contacto', valorPaso: 163.04, unidad: '°', referencia: { media: 152.3, de: 5.6 },
+    estado: { tono: 'bad', texto: 'Falla' } };
+  assert.equal(etiquetaEvento('Contacto', info), 'Contacto · paso 4 · Rodilla al contacto: 163°' + ' · ref. 152,3 ± 5,6° · Falla');
+  assert.match(etiquetaEvento('Recobro', null), /no lo midió/);
 });

@@ -1,17 +1,21 @@
 // Línea base personal (ADR-030): el atleta se compara consigo mismo. Responde a la limitación principal del método
 // (la referencia publicada es de velocistas adultos): para seguir a un escolar en el tiempo, su propia evaluación
 // inicial sirve de escala. Solo compara análisis v3, con el criterio de IC de los pasos.
-import { diferenciasEntre } from './detalleAnalisis.js';
+import { diferenciasEntre, evaluable } from './detalleAnalisis.js';
+export { evaluable };
 import { versionIpt, cambioEntre } from './informeIpt.js';
 import { lecturaCambio } from './analisisSesion.js';
 
 const numero = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const ic = a => (Array.isArray(a?.ic95) && a.ic95.length === 2 ? a.ic95 : null);
 
-/** Sesiones con análisis v3, de la más antigua a la más reciente. */
+/**
+ * Sesiones con análisis v3 evaluable, de la más antigua a la más reciente. Una sesión en que nada se pudo comparar
+ * no sirve de línea base: compararía carreras distintas (por ejemplo, un trote con un sprint).
+ */
 export function sesionesComparables(sessions) {
   return (sessions || [])
-    .filter(s => s && s.analysis && typeof s.analysis === 'object' && versionIpt(s.analysis) === 3)
+    .filter(s => s && s.analysis && typeof s.analysis === 'object' && versionIpt(s.analysis) === 3 && evaluable(s.analysis))
     .slice()
     .sort((a, b) => new Date(a.sessionDate) - new Date(b.sessionDate) || a.id - b.id);
 }

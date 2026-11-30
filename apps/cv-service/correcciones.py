@@ -16,6 +16,8 @@ Cuando el sentido del error no tiene una corrección técnica clara, NO se presc
 qué. La tabla debe revisarla un profesional antes de usarse fuera del estudio.
 """
 
+from evidencia import evidencia_de, evidencia_ejercicio
+
 CRITERIO = ("Criterio de entrenamiento según el sentido del error; hipótesis a confirmar por el entrenador "
             "en el video y en la pista. No es diagnóstico.")
 
@@ -33,6 +35,7 @@ OBJETIVOS = {
         "ejercicios": [
             {"catalogo_id": "D-11", "fase": "Fase 1 · Técnica", "nombre": "Marcha A con apoyo bajo la cadera"},
             {"catalogo_id": "D-05", "fase": "Fase 2 · Transferencia", "nombre": "Zarpazo activo en carrera (paw-back)"},
+            {"catalogo_id": "D-12", "fase": "Complemento · Prevención", "nombre": "Nórdico de isquiosurales"},
         ],
     },
     "front_side": {
@@ -66,6 +69,7 @@ OBJETIVOS = {
         "ejercicios": [
             {"catalogo_id": "D-08", "fase": "Fase 1 · Aislamiento", "nombre": "Talón al glúteo dinámico"},
             {"catalogo_id": "D-06", "fase": "Fase 2 · Transferencia", "nombre": "Skipping rápido en frecuencia"},
+            {"catalogo_id": "D-12", "fase": "Complemento · Prevención", "nombre": "Nórdico de isquiosurales"},
         ],
     },
     "propulsion": {
@@ -156,11 +160,13 @@ def correccion_para(variable, sentido):
     return {"objetivo": clave, **{k: OBJETIVOS[clave][k] for k in ("nombre", "que_corregir")}}
 
 
-def plan_de_correccion(hallazgos):
+def plan_de_correccion(hallazgos, edad=None):
     """Objetivos a trabajar, del más urgente al menos urgente.
 
     La prioridad es el mayor |z| de los hallazgos que responden a cada objetivo: se corrige primero lo que más se
-    aleja de la referencia. Los hallazgos sin corrección asociada no entran al plan."""
+    aleja de la referencia. Los objetivos cuya relevancia contradice la evidencia (ADR-033) van al final, aunque su
+    |z| sea mayor. Los hallazgos sin corrección asociada no entran al plan. Cada objetivo y cada ejercicio llevan su
+    respaldo bibliográfico (evidencia.py)."""
     por_objetivo = {}
     for h in hallazgos or []:
         obj = (h.get("correccion") or {}).get("objetivo")
@@ -171,11 +177,15 @@ def plan_de_correccion(hallazgos):
         p["z_max"] = max(p["z_max"], abs(h.get("z") or 0.0))
         if h.get("severidad") == "alta":
             p["severidad"] = "alta"
-    plan = sorted(por_objetivo.values(), key=lambda p: -p["z_max"])
+    for p in por_objetivo.values():
+        p["evidencia"] = evidencia_de(p["objetivo"], edad)
+    plan = sorted(por_objetivo.values(),
+                  key=lambda p: (bool((p["evidencia"] or {}).get("prioridad_baja")), -p["z_max"]))
     for i, p in enumerate(plan, start=1):
         o = OBJETIVOS[p["objetivo"]]
         p.update(prioridad=i, z_max=round(p["z_max"], 2), nombre=o["nombre"], que_corregir=o["que_corregir"],
-                 cue_verbal=o["cue_verbal"], error_evitar=o["error_evitar"], ejercicios=o["ejercicios"])
+                 cue_verbal=o["cue_verbal"], error_evitar=o["error_evitar"],
+                 ejercicios=[{**e, "evidencia": evidencia_ejercicio(e["catalogo_id"])} for e in o["ejercicios"]])
     return plan
 
 
@@ -204,6 +214,7 @@ def prescripcion_desde_plan(recomendaciones):
         "error_evitar": p["error_evitar"],
         "ejercicios": [{"fase": e["fase"], "nombre": e["nombre"], "catalogo_id": e["catalogo_id"],
                         "protocolo": "Dosis según la banda de edad (catálogo de ejercicios).",
-                        "foco": p["que_corregir"]} for e in p["ejercicios"]],
+                        "foco": p["que_corregir"], "evidencia": e.get("evidencia")} for e in p["ejercicios"]],
+        "evidencia": p.get("evidencia"),
         "criterio": CRITERIO,
     }

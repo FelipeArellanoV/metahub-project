@@ -85,6 +85,19 @@ El script informa, para el IPT y cada variable, el ICC(A,1) con su IC 95 %, el S
 | Detección de eventos | Error medio ≤ 1 cuadro del video | Resolución temporal del registro |
 | Fiabilidad del IPT | Límite inferior del IC del ICC ≥ 0,75 | Koo y Li (2016) |
 | Concordancia de fallas | Kappa ≥ 0,6 por objetivo con 10 o más casos | Acuerdo "sustancial" según Landis y Koch (1977) |
+| Validez de contenido de la base de evidencia | V de Aiken ≥ 0,70 y límite inferior del IC ≥ 0,50 por ítem y criterio, con 3 a 5 jueces | Valor de diseño (ADR-033); Aiken (1985), IC de Penfield y Giacobbi (2004) |
+| Asistente técnico | 100 % de citas y ejercicios en la base; V de Aiken ≥ 0,70 en exactitud y seguridad | Valor de diseño (ADR-033) |
+
+### 6.1 Juicio de expertos (ADR-033, opcional; a distancia, no requiere la jornada)
+Si no se consigue el panel, la validez de contenido se sustenta en el anexo de trazabilidad (`docs/ANEXO_TRAZABILIDAD.md`, generado y auditado con `analysis/validacion_expertos/anexo_trazabilidad.py`), y el panel se declara como trabajo futuro.
+
+1. `python analysis/validacion_expertos/generar_instrumento.py instrumento.csv` genera la planilla de 46 ítems: reglas, fichas de evidencia y ejercicios.
+2. De 3 a 5 jueces (entrenadores de atletismo, biomecánicos o profesores de educación física con experiencia en velocidad) califican de 1 a 4 la pertinencia, la claridad y la seguridad de cada ítem, sin conocer las respuestas de los otros jueces.
+3. `python analysis/validacion_expertos/aiken_v.py instrumento_respondido.csv` calcula la V y su IC. Los ítems "a revisar" se corrigen en `evidencia.py` o `correcciones.py`, o se eliminan, y se documenta el cambio.
+4. **Asistente:**
+   - generar los casos con `generar_casos_asistente.py`;
+   - correrlos con `node apps/api-backend/scripts/evaluar_asistente.js casos.json resultados` (tiene costo);
+   - los mismos jueces califican la planilla resultante.
 
 ## 7. Qué cambia en la app según los resultados
 - **Error del método:** el MAE medido reemplaza los 14,6° del piloto (`ERROR_METODO_PILOTO_GRADOS` en `referencias.py`). Hay que anotar la fuente en ADR-019.

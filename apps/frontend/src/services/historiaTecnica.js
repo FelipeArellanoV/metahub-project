@@ -40,7 +40,7 @@ export function historiaTecnica(sessions, tasks = [], catalogo = CATALOGO_EJERCI
     }
   }
   const nombres = new Map(catalogo.map(d => [d.name.trim().toLowerCase(), d]));
-  const orden = { persiste: 0, mejora: 1, sin_evaluar: 2, sin_correccion: 3, corregida: 4 };
+  const orden = { persiste: 0, nueva: 1, mejora: 2, sin_evaluar: 3, sin_correccion: 4, corregida: 5 };
   return [...fallas.values()].map(f => {
     const puntos = v3.map(s => ({ sesionId: s.id, fecha: s.sessionDate, ...estadoVariable(s.analysis, f.variable) }));
     const primera = puntos.find(p => p.clase === 'falla');
@@ -54,7 +54,9 @@ export function historiaTecnica(sessions, tasks = [], catalogo = CATALOGO_EJERCI
     // confirmada con un |z| algo menor sigue como "persiste": esa baja puede ser ruido; la vista muestra el z de cada sesión.
     else if (ultimo.clase === 'dudosa') situacion = 'mejora';
     // Una diferencia en un sentido sin corrección técnica asociada (ADR-027) no "persiste" como falla a corregir.
-    else situacion = f.objetivo ? 'persiste' : 'sin_correccion';
+    else if (!f.objetivo) situacion = 'sin_correccion';
+    // "Persiste" exige que ya hubiera estado fuera de la referencia en una sesión evaluada anterior; si no, es nueva.
+    else situacion = evaluados.slice(0, -1).some(p => p.clase === 'falla' || p.clase === 'dudosa') ? 'persiste' : 'nueva';
     const asignadas = f.objetivo ? (tasks || []).filter(t => {
       const d = nombres.get(String(t.title || '').trim().toLowerCase());
       return d && (d.objetivos || []).includes(f.objetivo);
@@ -66,6 +68,7 @@ export function historiaTecnica(sessions, tasks = [], catalogo = CATALOGO_EJERCI
 
 export const TEXTO_SITUACION = {
   persiste: { tono: 'bad', texto: 'Persiste' },
+  nueva: { tono: 'bad', texto: 'Detectada en la última sesión' },
   mejora: { tono: 'warn', texto: 'Mejorando' },
   corregida: { tono: 'ok', texto: 'Corregida' },
   sin_evaluar: { tono: 'muted', texto: 'Sin evaluar en la última sesión' },

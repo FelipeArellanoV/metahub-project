@@ -98,7 +98,7 @@ export function LineaBase({ sessions, simple = false }) {
   const [baseId, setBaseId] = useState(null);
   const c = comparacionConLineaBase(sessions, baseId);
   if (!c) {
-    return <p className="da-empty">La línea base necesita al menos dos análisis con IPT v3. Con el próximo video aparecerá la comparación con la primera evaluación.</p>;
+    return <p className="da-empty">La línea base necesita al menos dos análisis evaluables (con IPT v3 y variables comparadas con la referencia); los videos de trote o con apoyos irregulares no cuentan. Con el próximo video aparecerá la comparación con la primera evaluación.</p>;
   }
   // Primero los cambios reales (IC sin superposición); el resto queda plegado para no esconderlos entre filas sin cambio.
   const reales = c.variables.filter(v => v.real === true);

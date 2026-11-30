@@ -15,6 +15,8 @@
  */
 
 const dbRepository = require('../db/repository');
+const { evaluable } = require('../services/evaluable');
+const { getPool } = require('../db/pgClient');
 const { computeProgress } = require('../services/progress');
 const { obtener: obtenerPerfil } = require('../services/perfilDeportivo');
 const { adjuntar: adjuntarCarga } = require('../services/cargaSesion');
@@ -66,16 +68,27 @@ async function getMyPortal(req, res) {
     // si la corrección funcionó con la misma regla que su entrenador.
     const previousAnalysis = latestWithAnalysis
       ? (sessions.slice(sessions.indexOf(latestWithAnalysis) + 1)
-          .find(s => s.analysis && versionIpt(s.analysis) === versionIpt(latestAnalysis)) || {}).analysis || null
+          .find(s => s.analysis && versionIpt(s.analysis) === versionIpt(latestAnalysis) && evaluable(s.analysis)) || {}).analysis || null
       : null;
 
-    // Línea base personal (ADR-030): la primera evaluación con IPT v3, si no es la misma que la última.
-    const v3 = sessions.filter(s => s.analysis && versionIpt(s.analysis) === 3);
+    // Línea base personal (ADR-030): la primera evaluación v3 en que se comparó alguna variable, si no es la última.
+    // Una sesión no evaluable (por ejemplo, un trote) no sirve de base: compararía carreras distintas.
+    const v3 = sessions.filter(s => s.analysis && versionIpt(s.analysis) === 3 && evaluable(s.analysis));
     const primera = v3.length ? v3[v3.length - 1] : null;
     const baselineSession = primera && primera !== latestWithAnalysis && versionIpt(latestAnalysis) === 3
+      && evaluable(latestAnalysis)
       ? { id: primera.id, sessionDate: primera.sessionDate, analysis: primera.analysis } : null;
 
     const progress = computeProgress(sessions, latestAnalysis);
+
+    // Estado de la subida de cada sesión sin análisis: distinguir «en análisis» de «el análisis falló».
+    const estadoVideo = new Map();
+    const pool = getPool();
+    const sinAnalisis = sessions.filter(s => !s.analysis).map(s => Number(s.id)).filter(Number.isSafeInteger);
+    if (pool && sinAnalisis.length) {
+      const r = await pool.query('SELECT session_id, status FROM athlete_video_uploads WHERE session_id = ANY($1::int[])', [sinAnalisis]);
+      for (const row of r.rows) estadoVideo.set(Number(row.session_id), row.status);
+    }
 
     return res.json({
       athlete: {
@@ -93,6 +106,7 @@ async function getMyPortal(req, res) {
         iptScore: s.iptScore,
         sectorPrioritario: s.analysis && s.iptScore != null ? s.analysis.sector_prioritario || null : null,
         analizada: Boolean(s.analysis),
+        estadoVideo: s.analysis ? null : estadoVideo.get(Number(s.id)) || null,
         badge: s.analysis ? s.analysis.badge || null : null,
         // Para el gráfico de evolución (ADR-025): solo el IPT v3 es comparable entre sesiones.
         iptVersion: versionIpt(s.analysis),

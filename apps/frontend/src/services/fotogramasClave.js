@@ -97,3 +97,12 @@ export function fotogramasDeAnalisis(analysis, track, factor = 1) {
   }
   return out;
 }
+
+const f1 = v => (typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('es-CL', { maximumFractionDigits: 1 }) : '—');
+
+/** Texto de un instante del paso en la comparación: paso, medida del análisis, referencia y estado; o por qué falta. */
+export function etiquetaEvento(fase, info) {
+  if (!info) return `${fase}: este análisis no lo midió (sin pasos válidos o sin trayectoria).`;
+  const ref = info.referencia ? ` · ref. ${f1(info.referencia.media)} ± ${f1(info.referencia.de)}${info.unidad}` : '';
+  return `${fase} · paso ${info.paso} · ${info.etiqueta}: ${f1(info.valorPaso)}${info.unidad}${ref}${info.estado ? ' · ' + info.estado.texto : ''}`;
+}

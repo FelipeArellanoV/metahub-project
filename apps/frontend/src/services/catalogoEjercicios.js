@@ -27,7 +27,7 @@ export const CATALOGO_EJERCICIOS = [
     objetivos: ['asymmetry'],
     difficulty: 'iniciacion',
     difficultyLabel: 'Iniciación',
-    goal: 'Corregir asimetrías de apoyo lateral y reforzar los estabilizadores del tobillo.',
+    goal: 'Reforzar los estabilizadores del tobillo y el equilibrio sobre una pierna. No se prescribe por asimetría: no se asoció con rendimiento ni lesiones (Haugen et al., 2018).',
     execution: 'Apoyo monopodal sobre superficie inestable (bosu o colchoneta). Mantener equilibrio 20 segundos realizando círculos con brazos.',
     commonErrors: 'Bloquear la rodilla o colapsar el arco plantar medial.',
     cues: '«Presiona con el primer metatarsiano, cadera alta y nivelada»',
@@ -153,7 +153,7 @@ export const CATALOGO_EJERCICIOS = [
     objetivos: ['asymmetry'],
     difficulty: 'intermedio',
     difficultyLabel: 'Intermedio',
-    goal: 'Igualar el apoyo y el empuje de las dos piernas, trabajando primero la pierna que difiere.',
+    goal: 'Trabajo pliométrico unilateral comparando ambas piernas. No se prescribe por asimetría: no se asoció con rendimiento ni lesiones (Haugen et al., 2018).',
     execution: 'Saltos cortos y continuos hacia adelante sobre una pierna. Repetir con la otra y comparar la distancia y el número de saltos; empezar por la pierna más débil.',
     commonErrors: 'Hundir la cadera del lado libre o caer con la rodilla hacia adentro.',
     cues: '«Cadera nivelada, mismo rebote con las dos»',
@@ -199,6 +199,24 @@ export const CATALOGO_EJERCICIOS = [
       'Sub-18': '4 series x 20 metros'
     },
     dosing: '3 series de 20 metros.'
+  },
+  {
+    id: 'D-12',
+    name: 'Nórdico de Isquiosurales',
+    category: 'Prevención',
+    objetivos: ['overstriding', 'backside'],
+    difficulty: 'avanzado',
+    difficultyLabel: 'Avanzado',
+    goal: 'Fortalecer los isquiosurales en contracción excéntrica para prevenir lesiones. Es prevención: no corrige la técnica (van der Horst et al., 2015).',
+    execution: 'De rodillas, con los tobillos sujetos por un compañero. Bajar el tronco hacia adelante lo más lento posible, con la cadera extendida, y frenar la caída con las manos.',
+    commonErrors: 'Flexionar la cadera para acortar la palanca o dejarse caer sin frenar.',
+    cues: '«Baja como una tabla, lo más lento que puedas»',
+    dosingByCat: {
+      'Sub-14': 'Según la progresión de van der Horst et al. (2015); el entrenador fija series y repeticiones.',
+      'Sub-16': 'Según la progresión de van der Horst et al. (2015); el entrenador fija series y repeticiones.',
+      'Sub-18': 'Según la progresión de van der Horst et al. (2015); el entrenador fija series y repeticiones.'
+    },
+    dosing: 'Progresión del estudio de van der Horst et al. (2015): 25 sesiones en 13 semanas. Series y repeticiones a definir por el entrenador según el nivel del atleta.'
   }
 ];
 

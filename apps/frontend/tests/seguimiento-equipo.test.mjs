@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { lecturaCarga, textoRpe, ESCALA_RPE, RPE_ALTO } from '../src/services/cargaSesion.js';
 import { comparacionConLineaBase, sesionesComparables } from '../src/services/lineaBase.js';
 import { planDelEquipo } from '../src/services/planEquipo.js';
+import { analisisAnteriorComparable } from '../src/services/analisisSesion.js';
 
 test('la escala CR-10 va de 0 a 10 y la carga se lee como aviso o contexto', () => {
   assert.deepEqual(ESCALA_RPE.map(e => e.valor), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -48,6 +49,14 @@ test('la línea base compara la sesión más reciente con la primera evaluación
   assert.equal(comparacionConLineaBase([s[0], s[2]]), null);
 });
 
+test('una sesión no evaluable (todo «no comparable», p. ej. un trote) no sirve de línea base', () => {
+  const trote = { version: '3.0-perfil', ipt_score: null,
+    comparacion_referencia: { rodilla_min_balanceo: { estado: 'no_comparable', motivo: 'Ritmo de trote.' } } };
+  const s = [ses(7, '2026-11-28', trote), ses(13, '2026-11-29', analisis(40, [39, 41], 78, [77, 79]))];
+  assert.deepEqual(sesionesComparables(s).map(x => x.id), [13]);
+  assert.equal(comparacionConLineaBase(s), null);                  // queda una sola sesión evaluable
+});
+
 test('el plan del equipo agrupa por objetivo de corrección y separa a quienes no tienen fallas corregibles', () => {
   const h = (id, z, objetivo, extra = {}) => ({ id, titulo: id, z, severidad: Math.abs(z) >= 3 ? 'alta' : 'media',
     correccion: objetivo ? { objetivo, nombre: 'Obj ' + objetivo, que_corregir: 'x' } : null, ...extra });
@@ -62,7 +71,7 @@ test('el plan del equipo agrupa por objetivo de corrección y separa a quienes n
   assert.deepEqual(p.objetivos.map(o => [o.objetivo, o.atletas.length]), [['overstriding', 2], ['knee_flexion', 1]]);
   const over = p.objetivos[0];
   assert.deepEqual(over.atletas.map(a => [a.name, a.z]), [['Ana', 4.5], ['Beto', 3.0]]);   // una vez por atleta, su |z| mayor
-  assert.deepEqual(over.ejercicios.map(e => e.id), ['D-11', 'D-05']);                        // de iniciación a avanzado
+  assert.deepEqual(over.ejercicios.map(e => e.id), ['D-11', 'D-05', 'D-12']);                      // de iniciación a avanzado
   assert.deepEqual(over.ejercicios[0].dosisPorBanda.map(d => d.banda), ['Sub-14', 'Sub-16']);
   assert.equal(over.atletas[1].molestia, 'isquiotibiales');
   assert.deepEqual(p.sinFallas.map(a => a.name), ['Caro']);
@@ -80,4 +89,12 @@ test('el Inicio avisa de una molestia y de fatiga alta con diferencia entre pier
   assert.ok(tipos({ rpe: 8, molestia: 'ninguna' }).includes('fatiga'));
   assert.ok(!tipos({ rpe: 6, molestia: 'ninguna' }).includes('fatiga'));
   assert.ok(!tipos(null).includes('molestia'));
+});
+
+test('el seguimiento de fallas salta los análisis anteriores no evaluables', () => {
+  const trote = { version: '3.0-perfil', comparacion_referencia: { rodilla_min_balanceo: { estado: 'no_comparable' } } };
+  const viejo = analisis(58, [57, 59], 72, [70, 74]);
+  const actual = ses(13, '2026-11-29', analisis(40, [39, 41], 78, [77, 79]));
+  const lista = [actual, ses(12, '2026-11-28', trote), ses(5, '2026-11-01', viejo)];   // más reciente primero
+  assert.equal(analisisAnteriorComparable(lista, actual), viejo);
 });

@@ -34,6 +34,7 @@ import SessionReviews from './pages/SessionReviews.jsx';
 import Collaboration from './pages/Collaboration.jsx';
 import Clubs from './pages/Clubs.jsx';
 const InformeSesion = lazy(() => import('./pages/InformeSesion.jsx'));
+const Calendario = lazy(() => import('./pages/Calendario.jsx'));
 
 /**
  * Componente de orden superior que restringe el acceso a usuarios autenticados y con rol autorizado
@@ -133,7 +134,7 @@ export default function App() {
           path="/calendar"
           element={
             <ProtectedRoute allowedRoles={['atleta', 'entrenador']}>
-              <Navigate to="/collaboration" replace />
+              <Calendario />
             </ProtectedRoute>
           }
         />

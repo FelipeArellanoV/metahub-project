@@ -293,6 +293,8 @@ async function runTests() {
       status: 'success',
       video_info: { duration_seconds: 3, fps: 30, detection_rate_pct: 100, filename: 'x.mp4' },
       summary_metrics: { avg_symmetry_score: symmetry },
+      // Al menos una variable comparada con la referencia: el análisis es evaluable (sirve de análisis anterior).
+      cinematica_eventos: { comparacion: { rodilla_contacto: { estado: 'dentro_de_referencia', valor: 160, z: 0.4 } } },
       ipt_evaluation: {
         ipt_score: ipt,
         categoria: 'En Perfeccionamiento',

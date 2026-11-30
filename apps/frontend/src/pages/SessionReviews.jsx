@@ -8,6 +8,8 @@ import FeatureBanner from '../components/FeatureBanner.jsx';
 import {clubRequest} from '../services/roster.js';
 import {Link} from 'react-router-dom';
 import {DetalleSesion,PorQue} from '../components/DetalleAnalisis.jsx';
+import {RespaldoEvidencia,AsistenteTecnico} from '../components/Evidencia.jsx';
+import VisualizacionesTecnicas from '../components/VisualizacionesTecnicas.jsx';
 const labels={pending:'Pendiente de revisión',reviewed:'Revisada',requires_new_video:'Solicita nueva captura'};
 const date=v=>new Date(v).toLocaleString('es-CL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function ReviewCard({session,tasks,canEdit,onReload,athleteId,coach}){
@@ -42,6 +44,9 @@ function ReviewCard({session,tasks,canEdit,onReload,athleteId,coach}){
   {session.reviewedAt&&<p>Última revisión: {date(session.reviewedAt)}</p>}
   {session.analysis&&<>
    <PorQue analysis={session.analysis}/>
+   <RespaldoEvidencia analysis={session.analysis}/>
+   {canEdit&&coach&&<AsistenteTecnico sessionId={session.id} analysis={session.analysis}/>}
+   <VisualizacionesTecnicas sessionId={session.id} analysis={session.analysis} conVideo={session.tieneVideo!==false}/>
    <FotogramasClave sessionId={session.id} analysis={session.analysis}/>
    <details className="mh-collapsible"><summary>Detalle técnico del análisis</summary>
     <DetalleSesion analysis={session.analysis} idBase={'rev-'+session.id} porQue={false}/>

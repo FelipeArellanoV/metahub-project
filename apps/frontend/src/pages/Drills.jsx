@@ -33,6 +33,7 @@ import { EASE_OUT, cardVariants, motion } from '../components/Motion.jsx';
 import { CATALOGO_EJERCICIOS as initialDrills, bandaDeEdad, ejerciciosParaHallazgos, sinCorreccionPorSentido } from '../services/catalogoEjercicios.js';
 import { analisisAnteriorComparable, seguimientoDeFallas, ultimaSesionConAnalisis } from '../services/analisisSesion.js';
 import PlanEquipo from '../components/PlanEquipo.jsx';
+import { nivelDeEjercicio } from '../services/evidencia.js';
 import { AvisosCarga } from '../components/SeguimientoAtleta.jsx';
 
 /** Primera oración del motivo (se muestra) y el resto (plegable). */
@@ -401,7 +402,7 @@ export default function Drills() {
             <ol className="mh-drills">
               {prescribedDrills.map(drill => (
                 <li key={drill.id}>
-                  <span className="mh-drill-phase">{drill.prioritario && <span className="mh-chip bad">Prioritario</span>} {drill.category} · {drill.difficultyLabel}</span>
+                  <span className="mh-drill-phase">{drill.prioritario && <span className="mh-chip bad">Prioritario</span>} {drill.category} · {drill.difficultyLabel} · <span className={'mh-chip ' + nivelDeEjercicio(drill.id).tono}>{nivelDeEjercicio(drill.id).etiqueta}</span></span>
                   <strong>{drill.name}</strong>
                   <span className="mh-drill-dose">{dosisPara(drill)}</span>
                   <small>{drill.goal}</small>
@@ -453,11 +454,17 @@ export default function Drills() {
                   <div className="mh-drill-tags">
                     <span className="mh-kicker">{drill.category}</span>
                     <span className="mh-drill-level">{drill.difficultyLabel}</span>
+                    <span className={'mh-chip ' + nivelDeEjercicio(drill.id).tono} title={nivelDeEjercicio(drill.id).texto}>{nivelDeEjercicio(drill.id).etiqueta}</span>
                     {isRecommended && <span className="mh-chip ok"><Sparkles size={12} aria-hidden="true" />&nbsp;Sugerido</span>}
                   </div>
                   <h3>{drill.name}</h3>
                   <p>{drill.goal}</p>
                   <span className="mh-drill-dose">{dosisPara(drill)}</span>
+                  <details>
+                    <summary>Respaldo</summary>
+                    <p>{nivelDeEjercicio(drill.id).texto}</p>
+                    {nivelDeEjercicio(drill.id).citas.length > 0 && <ul className="mh-drill-refs">{nivelDeEjercicio(drill.id).citas.map(c => <li key={c}>{c}</li>)}</ul>}
+                  </details>
                   <details>
                     <summary>Cómo hacerlo</summary>
                     <p>{drill.execution}</p>
