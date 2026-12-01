@@ -179,6 +179,25 @@ async function updateAthlete(req, res) {
  * Elimina un atleta del sistema garantizando la pertenencia al entrenador
  * @route DELETE /api/athletes/:id
  */
+/**
+ * Enlace de un solo uso para que el atleta elija una contraseña nueva (ADR-039). Solo el entrenador responsable y
+ * solo para cuentas de atleta. El entrenador se lo entrega al atleta; vence en 30 minutos.
+ * @route POST /api/athletes/:id/enlace-acceso
+ */
+async function enlaceAcceso(req, res) {
+  try {
+    const athlete = await dbRepository.getAthleteByIdForTrainer(req.params.id, req.user.id);
+    if (!athlete) return res.status(404).json({ error: 'Atleta no encontrado.' });
+    if (!athlete.userId) return res.status(409).json({ error: 'Este atleta no tiene una cuenta de acceso.' });
+    const cuenta = await dbRepository.findUserById(athlete.userId);
+    if (!cuenta || cuenta.role !== 'atleta') return res.status(409).json({ error: 'La cuenta vinculada no es de atleta.' });
+    const enlace = await require('../services/cuentaAcceso').crearEnlace(cuenta.id);
+    return res.json({ url: enlace.url, minutos: enlace.minutos, correo: cuenta.email });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'No se pudo generar el enlace.' });
+  }
+}
+
 async function deleteAthlete(req, res) {
   try {
     await ownedAthlete(req);
@@ -221,6 +240,7 @@ async function createAthleteConsent(req, res) {
       athleteId: athlete.id, consentType: 'grabacion_biomecanica', status, recordedBy: req.user.id, ...details
     });
 
+    require('../services/tiempoReal').publicar('consentimiento', { athleteId: athlete.id });
     return res.status(201).json({
       message: status === 'granted'
         ? 'Consentimiento informado registrado exitosamente.'
@@ -238,6 +258,7 @@ module.exports = {
   createAthlete,
   updateAthlete,
   deleteAthlete,
+  enlaceAcceso,
   getAthleteConsents,
   createAthleteConsent
 };

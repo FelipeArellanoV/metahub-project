@@ -43,6 +43,7 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import './navigation.css';
 import '../restored-theme.css';
+import { cerrarSesion } from '../services/conexion.js';
 
 /**
  * Menú agrupado por tarea. `tabs` son las 4 pestañas de la barra inferior del celular
@@ -155,8 +156,8 @@ export function Layout({ children }) {
   const userRole = isAthlete ? 'Atleta' : 'Entrenador';
 
   const handleLogout = () => {
-    localStorage.removeItem('metahub_token');
-    localStorage.removeItem('metahub_user');
+    // Revoca la sesión de este dispositivo en el servidor (ADR-040).
+    cerrarSesion();
     navigate('/login');
   };
 

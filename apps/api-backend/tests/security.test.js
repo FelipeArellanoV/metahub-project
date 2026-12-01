@@ -151,7 +151,7 @@ test('CORS: un host con punto final ("localhost.") es el mismo origen y no abre 
 });
 
 test('Producción: la API exige JWT_SECRET fuerte, DATABASE_URL y CORS_ORIGINS https explícitos', () => {
-  const good = { NODE_ENV: 'production', JWT_SECRET: 'a'.repeat(64), DATABASE_URL: 'postgres://x', CORS_ORIGINS: 'https://metahub.ejemplo.cl' };
+  const good = { NODE_ENV: 'production', JWT_SECRET: 'a'.repeat(64), DATABASE_URL: 'postgres://x', CORS_ORIGINS: 'https://metahub.ejemplo.cl', CODIGO_REGISTRO: 'codigo-de-prueba-123' };
   assert.doesNotThrow(() => security.assertProductionConfig(good));
   assert.throws(() => security.assertProductionConfig({ ...good, JWT_SECRET: '' }), /JWT_SECRET/);
   assert.throws(() => security.assertProductionConfig({ ...good, JWT_SECRET: 'reemplazar_por_un_secreto_largo_y_aleatorio' }), /JWT_SECRET/);

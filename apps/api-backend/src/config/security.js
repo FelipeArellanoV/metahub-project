@@ -6,7 +6,8 @@
  * cómodos por defecto para localhost.
  */
 
-const DEV_ORIGINS = ['http://localhost', 'http://localhost:5173', 'http://127.0.0.1', 'http://127.0.0.1:5173'];
+// https://localhost es el origen de la app Android (Capacitor sirve la interfaz desde ahí, ADR-041).
+const DEV_ORIGINS = ['http://localhost', 'http://localhost:5173', 'http://127.0.0.1', 'http://127.0.0.1:5173', 'https://localhost'];
 const PLACEHOLDER_SECRETS = ['reemplazar_por_un_secreto_largo_y_aleatorio', 'metahub_secret_key_change_in_production'];
 
 function isProduction() {
@@ -35,6 +36,11 @@ function assertProductionConfig(env = process.env) {
   const origins = (env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
   if (!origins.length) problems.push('CORS_ORIGINS no está definido (ej.: https://metahub.ejemplo.cl).');
   else if (origins.some(o => o === '*' || !/^https:\/\//.test(o))) problems.push('CORS_ORIGINS solo admite orígenes https:// explícitos, sin comodín.');
+  // ADR-039: registro de entrenadores y correo de recuperación.
+  const modo = String(env.REGISTRO_ENTRENADORES || 'codigo').trim().toLowerCase();
+  if (!['abierto', 'codigo', 'cerrado'].includes(modo)) problems.push('REGISTRO_ENTRENADORES debe ser abierto, codigo o cerrado.');
+  if (modo === 'codigo' && (env.CODIGO_REGISTRO || '').length < 12) problems.push('Con REGISTRO_ENTRENADORES=codigo, CODIGO_REGISTRO debe tener al menos 12 caracteres (openssl rand -hex 8).');
+  if (env.SMTP_URL && !env.MAIL_FROM) problems.push('SMTP_URL está definido, pero falta MAIL_FROM (remitente de los correos).');
   if (problems.length) {
     const error = new Error('Configuración de producción incompleta:\n - ' + problems.join('\n - '));
     error.code = 'CONFIG_INVALIDA';

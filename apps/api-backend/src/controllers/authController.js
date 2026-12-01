@@ -18,6 +18,8 @@ const { sign } = require('../config/jwt');
 const { clientIp } = require('../config/security');
 const { limits, reject } = require('../services/rateLimit');
 const v = require('../services/validation');
+const acceso = require('../services/cuentaAcceso');
+const sesiones = require('../services/sesiones');
 
 let bcrypt = null;
 try { bcrypt = require('bcryptjs'); } catch { bcrypt = null; }
@@ -42,6 +44,8 @@ async function register(req, res) {
     const email = v.email(body.email);
     const password = v.newPassword(body.password);
     const organizationName = v.text(body.organizationName, { field: 'El club o establecimiento', min: 2, max: 160, required: false });
+    // Política de registro de la instalación (ADR-039): abierto, con código de invitación o cerrado.
+    acceso.verificarRegistro(body);
 
     // Por directriz de seguridad RNF03, el registro público asigna estrictamente el rol 'entrenador'
     const user = await dbRepository.createUser({
@@ -49,7 +53,8 @@ async function register(req, res) {
     });
 
     res.statusCode = 201;
-    return res.json({ message: 'Entrenador registrado exitosamente en MetaHub.', user, token: tokenFor(user) });
+    return res.json({ message: 'Entrenador registrado exitosamente en MetaHub.', user, token: tokenFor(user),
+      refreshToken: await sesiones.emitir(user.id) });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'No se pudo completar el registro.' });
   }
@@ -85,7 +90,8 @@ async function login(req, res) {
 
     limits.loginAccount.clear(accountKey);
     const safeUser = dbRepository.sanitizeUser(user);
-    return res.status(200).json({ message: 'Inicio de sesión exitoso en MetaHub Performance Lab.', user: safeUser, token: tokenFor(safeUser) });
+    return res.status(200).json({ message: 'Inicio de sesión exitoso en MetaHub Performance Lab.', user: safeUser, token: tokenFor(safeUser),
+      refreshToken: await sesiones.emitir(safeUser.id) });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'No se pudo iniciar sesión. Intenta nuevamente.' });
   }
@@ -105,8 +111,96 @@ async function getProfile(req, res) {
   }
 }
 
+/**
+ * Política pública de acceso: registro abierto, con código o cerrado, y si hay recuperación por correo.
+ * @route GET /api/auth/config
+ */
+function getConfig(req, res) {
+  return res.json(acceso.configuracionPublica());
+}
+
+const RESPUESTA_OLVIDO = 'Si el correo tiene una cuenta en MetaHub, te enviamos un enlace para restablecer la contraseña. Revisa tu bandeja de entrada y la de spam.';
+
+/**
+ * Pide un enlace para restablecer la contraseña. Responde lo mismo exista o no la cuenta.
+ * @route POST /api/auth/password/forgot
+ */
+async function forgotPassword(req, res) {
+  const byIp = limits.resetIp.hit(clientIp(req));
+  if (!byIp.allowed) return reject(res, byIp, 'Demasiadas solicitudes desde esta conexión. Intenta más tarde.');
+  try {
+    if (!acceso.correoDisponible()) {
+      return res.status(403).json({ error: 'Esta instalación no envía correos. Pide a tu entrenador o a la institución que restablezca tu acceso.' });
+    }
+    const email = v.email((req.body || {}).email);
+    const byEmail = limits.resetCorreo.hit(email);
+    if (!byEmail.allowed) return res.json({ message: RESPUESTA_OLVIDO });
+    const user = await dbRepository.findUserByEmail(email);
+    if (user) {
+      const enlace = await acceso.crearEnlace(user.id);
+      await acceso.enviarEnlace({ para: user.email, nombre: user.name, url: enlace.url, minutos: enlace.minutos })
+        .catch(e => console.error('Recuperación: no se pudo enviar el correo:', e.code || e.message));
+    }
+    return res.json({ message: RESPUESTA_OLVIDO });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'No se pudo procesar la solicitud.' });
+  }
+}
+
+/**
+ * Cambia la contraseña con un enlace válido.
+ * @route POST /api/auth/password/reset
+ */
+async function resetPassword(req, res) {
+  const byIp = limits.resetIp.hit(clientIp(req));
+  if (!byIp.allowed) return reject(res, byIp, 'Demasiadas solicitudes desde esta conexión. Intenta más tarde.');
+  try {
+    const body = req.body || {};
+    const password = v.newPassword(body.password);
+    const userId = await acceso.consumirEnlace(body.token);
+    const ok = await dbRepository.updatePassword(userId, password);
+    if (!ok) return res.status(400).json({ error: 'El enlace no es válido o ya venció. Pide uno nuevo.' });
+    // Con la contraseña nueva se cierran todas las sesiones abiertas de la cuenta (ADR-040).
+    await sesiones.revocarTodas(userId);
+    return res.json({ message: 'Contraseña actualizada. Ya puedes iniciar sesión con la nueva.' });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'No se pudo cambiar la contraseña.' });
+  }
+}
+
+/**
+ * Renueva la sesión: entrega un acceso nuevo y rota el token de renovación (ADR-040).
+ * @route POST /api/auth/refresh
+ */
+async function refresh(req, res) {
+  const byIp = limits.refresh.hit(clientIp(req));
+  if (!byIp.allowed) return reject(res, byIp, 'Demasiadas renovaciones de sesión. Espera unos minutos.');
+  try {
+    const { userId, refreshToken } = await sesiones.rotar((req.body || {}).refreshToken);
+    const user = await dbRepository.findUserById(userId);
+    if (!user) { await sesiones.revocarTodas(userId); return res.status(401).json({ error: 'La cuenta ya no existe.' }); }
+    return res.json({ user, token: tokenFor(user), refreshToken });
+  } catch (err) {
+    return res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'No se pudo renovar la sesión.' });
+  }
+}
+
+/**
+ * Cierra la sesión del dispositivo: revoca su token de renovación.
+ * @route POST /api/auth/logout
+ */
+async function logout(req, res) {
+  try { await sesiones.revocar((req.body || {}).refreshToken); } catch { /* cerrar sesión nunca falla para el usuario */ }
+  return res.json({ message: 'Sesión cerrada.' });
+}
+
 module.exports = {
   register,
   login,
-  getProfile
+  refresh,
+  logout,
+  getProfile,
+  getConfig,
+  forgotPassword,
+  resetPassword
 };

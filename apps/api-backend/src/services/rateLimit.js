@@ -45,6 +45,11 @@ const limits = {
   // Por IP: frena el barrido de muchas cuentas desde un mismo origen.
   loginIp: createLimiter({ name: 'login-ip', windowMs: minutes(15), max: fromEnv('RATE_LOGIN_PER_IP', 30) }),
   register: createLimiter({ name: 'registro', windowMs: minutes(60), max: fromEnv('RATE_REGISTER_PER_IP', 10) }),
+  // Renovación de sesión (ADR-040): un dispositivo renueva cada ~13 min; el margen cubre varias pestañas y redes compartidas.
+  refresh: createLimiter({ name: 'renovar', windowMs: minutes(15), max: fromEnv('RATE_REFRESH_PER_IP', 120) }),
+  // Recuperación de contraseña (ADR-039): por IP y por correo, para que no sirva para enviar correos masivos.
+  resetIp: createLimiter({ name: 'recuperar-ip', windowMs: minutes(60), max: fromEnv('RATE_RESET_PER_IP', 10) }),
+  resetCorreo: createLimiter({ name: 'recuperar-correo', windowMs: minutes(60), max: fromEnv('RATE_RESET_PER_EMAIL', 3) }),
   // Subidas de video por usuario autenticado.
   upload: createLimiter({ name: 'subida', windowMs: minutes(60), max: fromEnv('RATE_UPLOAD_PER_USER', 20) }),
   // Análisis directo en el laboratorio de captura (CPU intensivo).

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Video } from 'lucide-react';
 import { DIAS, estadoDia, hoyLocal, planApi, planVigente, fechaCorta, fechaLarga, mesDe, mesSiguiente, nombreMes, porFecha, semanaDe, sumarDias } from '../services/planEntrenamiento.js';
+import { useCambios } from '../services/tiempoReal.js';
 
 const ESTADO_TEXTO = { hecho: 'Hecho', parcial: 'A medias', pendiente: 'Pendiente', no_cumplido: 'No registrado', futuro: 'Programado', libre: 'Sin actividades' };
 
@@ -124,6 +125,8 @@ export function SemanaPlan() {
     const t = setInterval(() => { if (!document.hidden) cargar(); }, 20000);
     return () => clearInterval(t);
   }, [cargar]);
+  // Tiempo real (ADR-040): un plan nuevo o cancelado por el entrenador aparece al instante.
+  useCambios(['plan'], () => cargar());
   const plan = planVigente(data?.planes);
   const hoy = data?.hoy || hoyLocal();
   const mapa = useMemo(() => porFecha(plan ? [plan] : []), [plan]);

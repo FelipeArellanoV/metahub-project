@@ -37,6 +37,9 @@ from correcciones import prescripcion_desde_plan
 from calidad_video import medidas_cuadro, evaluar_calidad_video, evaluar_datos_obtenidos
 from metrics_engine import compute_biomechanical_metrics, calculate_angle, calculate_ipt_evaluation, calculate_ipt_referenciado, classify_kinematic_sector, calcular_simetria_sesion, resumir_articulaciones
 from cinematica_eventos import analizar_cinematica_eventos
+import zoom_corredor as zc
+from camara_lenta import leer_capture_fps, decidir_factor, revisar_con_frecuencia
+from nivel_analisis import evaluar_nivel, aplicar_control_de_calidad
 
 # Inicialización de la aplicación FastAPI
 app = FastAPI(
@@ -78,6 +81,7 @@ def get_detector():
         base_options = python.BaseOptions(model_asset_buffer=model_bytes)
         options = vision.PoseLandmarkerOptions(
             base_options=base_options,
+            num_poses=MAX_PERSONAS,
             output_segmentation_masks=False
         )
         detector = vision.PoseLandmarker.create_from_options(options)
@@ -96,6 +100,9 @@ MAX_LADO_DETECCION = int(os.getenv("MAX_LADO_DETECCION", "1920"))
 RECORTE_MARGEN = 1.6
 RECORTE_VENTANA_S = 0.25
 RECORTE_LADO_MAX = 1024
+# Varias personas por cuadro (ADR-037): en una cancha escolar suele haber otros niños en la imagen. El detector
+# entrega hasta MAX_PERSONAS poses y se elige la del corredor (la más cercana a su pista; sin pista, la más alta).
+MAX_PERSONAS = int(os.getenv("MAX_PERSONAS", "3"))
 
 
 class _PuntoPose:
@@ -105,9 +112,22 @@ class _PuntoPose:
         self.x, self.y, self.visibility, self.presence = x, y, visibility, presence
 
 
-def _detectar(pose_detector, bgr: np.ndarray):
+def _detectar_todas(pose_detector, bgr: np.ndarray):
     r = pose_detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)))
-    return r.pose_landmarks[0] if r.pose_landmarks else None
+    return list(r.pose_landmarks or [])
+
+
+def _elegir(poses, preferir_x=None):
+    """Con preferir_x (0-1 en la imagen entregada), la pose cuya cadera está más cerca; si no, la de mayor alto."""
+    if not poses:
+        return None
+    if preferir_x is not None:
+        return min(poses, key=lambda lm: abs((lm[23].x + lm[24].x) / 2 - preferir_x))
+    return max(poses, key=lambda lm: max(p.y for p in lm) - min(p.y for p in lm))
+
+
+def _detectar(pose_detector, bgr: np.ndarray, preferir_x=None):
+    return _elegir(_detectar_todas(pose_detector, bgr), preferir_x)
 
 
 def _reducir(img: np.ndarray, lado_max: int) -> np.ndarray:
@@ -124,24 +144,70 @@ def caja_pose(lm, width: float, height: float):
     return (min(xs), min(ys), max(xs), max(ys))
 
 
-def detectar_pose(pose_detector, frame: np.ndarray, caja_previa=None):
+def detectar_pose(pose_detector, frame: np.ndarray, caja_previa=None, preferir_cx_px=None):
     """Devuelve (puntos, por_recorte). Los puntos quedan normalizados respecto del cuadro completo."""
-    lm = _detectar(pose_detector, _reducir(frame, MAX_LADO_DETECCION))
+    alto, ancho = frame.shape[:2]
+    lm = _detectar(pose_detector, _reducir(frame, MAX_LADO_DETECCION),
+                   None if preferir_cx_px is None else preferir_cx_px / ancho)
     if lm is not None or caja_previa is None:
         return lm, False
-    alto, ancho = frame.shape[:2]
     x0, y0, x1, y1 = caja_previa
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     lado = max(x1 - x0, y1 - y0) * RECORTE_MARGEN
     ax, ay = int(max(0, cx - lado / 2)), int(max(0, cy - lado / 2))
     bx, by = int(min(ancho, cx + lado / 2)), int(min(alto, cy + lado / 2))
+    lmc = detectar_en_recorte(pose_detector, frame, (ax, ay, bx, by), preferir_cx_px)
+    return lmc, lmc is not None
+
+
+def detectar_en_recorte(pose_detector, frame: np.ndarray, caja, preferir_cx_px=None):
+    """Estima la pose en el recorte (x0, y0, x1, y1) y devuelve los puntos normalizados respecto del cuadro completo."""
+    alto, ancho = frame.shape[:2]
+    ax, ay, bx, by = caja
     if bx - ax < 16 or by - ay < 16:
-        return None, False
-    lmc = _detectar(pose_detector, _reducir(frame[ay:by, ax:bx], RECORTE_LADO_MAX))
+        return None
+    lmc = _detectar(pose_detector, _reducir(frame[ay:by, ax:bx], RECORTE_LADO_MAX),
+                    None if preferir_cx_px is None else (preferir_cx_px - ax) / (bx - ax))
     if lmc is None:
-        return None, False
+        return None
     return [_PuntoPose((ax + p.x * (bx - ax)) / ancho, (ay + p.y * (by - ay)) / alto,
-                       getattr(p, "visibility", 0), getattr(p, "presence", 1)) for p in lmc], True
+                       getattr(p, "visibility", 0), getattr(p, "presence", 1)) for p in lmc]
+
+
+def planificar_tramo(video_source, fps, width, height, total_frames, processing_limit):
+    """Pasada de planificación (ADR-036): detecta a <= PLAN_HZ cuadros/s y devuelve el plan del corredor o None."""
+    pose_detector = get_detector()
+    paso = max(1, int(round(fps / zc.PLAN_HZ)))
+    cap = cv2.VideoCapture(video_source)
+    detecciones, f, i, caja_previa = [], 0, 0, None
+    try:
+        while cap.isOpened() and f < processing_limit:
+            if not cap.grab():
+                break
+            if f % paso == 0:
+                ok, frame = cap.retrieve()
+                if not ok:
+                    break
+                t = f / fps
+                vigente = caja_previa[1] if caja_previa and t - caja_previa[0] <= RECORTE_VENTANA_S * max(1, paso) else None
+                # Todas las personas del cuadro entran a la planificación: las pistas separan al corredor (ADR-037).
+                poses = _detectar_todas(pose_detector, _reducir(frame, MAX_LADO_DETECCION))
+                if not poses:
+                    lm, _ = detectar_pose(pose_detector, frame, vigente)
+                    poses = [lm] if lm is not None else []
+                for lm in poses:
+                    try:
+                        cx, arriba, abajo = zc.medidas_deteccion(lm, width, height)
+                        detecciones.append({"f": f, "i": i, "cx": cx, "arriba": arriba, "abajo": abajo})
+                    except (IndexError, AttributeError):
+                        pass
+                if poses:
+                    caja_previa = (t, caja_pose(_elegir(poses), width, height))
+                i += 1
+            f += 1
+    finally:
+        cap.release()
+    return zc.planificar(detecciones, width, height, fps, total_frames if total_frames > 0 else f)
 
 
 class KeypointsPayload(BaseModel):
@@ -366,6 +432,8 @@ async def process_video(
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         duration_sec = round(total_frames / fps, 2) if (total_frames > 0 and fps > 0) else 0.0
+        # Factor de cámara lenta (ADR-037): del metadato del archivo si existe; si no, el indicado, verificado.
+        factor_camara_lenta, verificacion_factor = decidir_factor(fps, factor_camara_lenta, leer_capture_fps(video_source))
 
         pose_detector = get_detector()
         caja_previa = None        # (t, caja en píxeles) de la última pose encontrada
@@ -379,6 +447,12 @@ async def process_video(
             effective_stride = max(sample_stride, int(math.ceil(fps * factor_camara_lenta / MAX_HZ_ANALISIS)),
                                    int(math.ceil(max(1, total_frames) / max_samples)))
         processing_limit = total_frames if scan_full_video and total_frames > 0 else (int(fps * 300) if scan_full_video else max_frames)
+        # Tramo del corredor y zoom de búsqueda (ADR-036): una pasada previa identifica al corredor; luego solo se
+        # analiza su tramo, buscándolo en un recorte ampliado si se ve chico y descartando a otras personas.
+        plan = planificar_tramo(video_source, fps, width, height, total_frames, processing_limit)
+        cuadros_fuera_tramo = 0
+        cuadros_por_zoom = 0
+        detecciones_descartadas = 0
         pose_frames = []
         processed_frames = []
         preview_frames = []
@@ -406,10 +480,30 @@ async def process_video(
             if not ret:
                 break
 
-            if frame_idx % effective_stride == 0:
+            if frame_idx % effective_stride == 0 and plan is not None and not zc.en_tramo(plan, frame_idx):
+                # Fuera del tramo del corredor (pista vacía u otras personas): no se analiza (ADR-036).
+                cuadros_fuera_tramo += 1
+                if include_pose:
+                    pose_frames.append({"time": round(frame_idx / fps, 3), "frame": frame_idx, "landmarks": None})
+            elif frame_idx % effective_stride == 0:
                 time_sec = round(frame_idx / fps, 3)
                 vigente = caja_previa[1] if caja_previa and time_sec - caja_previa[0] <= RECORTE_VENTANA_S else None
-                _lm_det, _por_recorte = detectar_pose(pose_detector, frame, vigente)
+                _lm_det, _por_recorte = None, False
+                _caja_zoom = zc.caja_recorte(plan, frame_idx, width)
+                _pref = zc.cx_esperado(plan, frame_idx) if plan is not None else None
+                if _caja_zoom is not None:
+                    _lm_det = detectar_en_recorte(pose_detector, frame, _caja_zoom, _pref)
+                    cuadros_por_zoom += int(_lm_det is not None)
+                if _lm_det is None:
+                    _lm_det, _por_recorte = detectar_pose(pose_detector, frame, vigente, _pref)
+                if _lm_det is not None and plan is not None:
+                    try:
+                        _cx = zc.medidas_deteccion(_lm_det, width, height)[0]
+                    except (IndexError, AttributeError):
+                        _cx = None
+                    if _cx is None or not zc.es_el_corredor(plan, frame_idx, _cx):
+                        detecciones_descartadas += 1   # otra persona, lejos de la pista del corredor
+                        _lm_det, _por_recorte = None, False
                 if _lm_det is not None:
                     caja_previa = (time_sec, caja_pose(_lm_det, width, height))
                     cuadros_por_recorte += int(_por_recorte)
@@ -548,9 +642,22 @@ async def process_video(
         # comparadas con la referencia publicada de máxima velocidad.
         fs_muestreo = fps * factor_camara_lenta / max(1, effective_stride)
         cinematica = analizar_cinematica_eventos(cuadros_evento, fs_muestreo, athlete_age)
+        # Calidad del video antes del IPT (ADR-037): si es insuficiente, ninguna variable se compara con la referencia.
+        _tasa_pose = (frames_with_pose / max(1, len(processed_frames))) * 100
+        calidad_video = evaluar_calidad_video(
+            {"width": width, "height": height, "fps": fps,
+             "fps_valido": bool(raw_fps and 1.0 <= raw_fps <= 240.0), "duracion_s": duration_sec},
+            medidas_calidad, _tasa_pose)
+        _retiradas_por_calidad = aplicar_control_de_calidad(cinematica["comparacion"], calidad_video)
+        _frec = ((cinematica.get("variables") or {}).get("frecuencia_paso_hz") or {}).get("media")
+        revisar_con_frecuencia(verificacion_factor, _frec, factor_camara_lenta, cinematica.get("conteo_pasos"))
         # La simetría por rango de movimiento usa los rótulos izquierda/derecha de MediaPipe, que no son fiables
         # en vista lateral; el IPT v2 solo usa la simetría por pasos alternos (ADR-023).
         ipt_eval = calculate_ipt_referenciado(cinematica["comparacion"], cinematica.get("pasos"))
+        if _retiradas_por_calidad and ipt_eval.get("ipt_score") is None:
+            ipt_eval["motivo"] = ("Sin IPT: la calidad del video es insuficiente para comparar con la referencia ("
+                                  + " ".join(c["mensaje"] for c in calidad_video["chequeos"] if c["estado"] == "falla")
+                                  + "). Revisa «Qué se pudo medir» para saber cómo mejorar la toma.")
         ipt_eval["ipt_v1_diseno"] = ipt_v1["ipt_score"]
         ipt_eval["flexion_cadera_max"] = round(rob_hip_flexion, 1)
         anomalies, praises = evaluaciones_por_referencia(ipt_eval["comparacion_referencia"])
@@ -579,11 +686,6 @@ async def process_video(
                                     if ipt_eval["cerca_de_umbral"] else "."))
 
         _zancadas = analizar_zancadas(processed_frames)
-        _tasa_pose = (frames_with_pose / max(1, len(processed_frames))) * 100
-        calidad_video = evaluar_calidad_video(
-            {"width": width, "height": height, "fps": fps,
-             "fps_valido": bool(raw_fps and 1.0 <= raw_fps <= 240.0), "duracion_s": duration_sec},
-            medidas_calidad, _tasa_pose)
         calidad_datos = evaluar_datos_obtenidos(left_knees, right_knees, vis_izq, vis_der, _zancadas)
 
         video_info_resp = {
@@ -600,6 +702,12 @@ async def process_video(
                 "analyzed_frames": len(processed_frames),
                 "frames_with_pose": frames_with_pose,
                 "frames_pose_por_recorte": cuadros_por_recorte,
+                # ADR-036: los porcentajes de detección y de cuadros válidos se calculan sobre el tramo del corredor.
+                "frames_pose_por_zoom": cuadros_por_zoom,
+                "detecciones_descartadas_otra_persona": detecciones_descartadas,
+                "frames_fuera_de_tramo": cuadros_fuera_tramo,
+                "tramo_corredor": zc.resumen(plan, fps, len(processed_frames), frames_with_pose),
+                "verificacion_factor": verificacion_factor,
                 "detection_rate_pct": round((frames_with_pose / max(1, len(processed_frames))) * 100, 1),
                 "valid_frames": frames_valid,
                 "implausible_knees_dropped": implausible_dropped,
@@ -615,6 +723,8 @@ async def process_video(
         prescripcion = prescripcion_desde_plan(recomendaciones)
         ipt_eval["prescripcion_completa"] = prescripcion
         ipt_eval["drill_prescrito"] = prescripcion["ejercicios"][0]["nombre"] if prescripcion else None
+        nivel_analisis = evaluar_nivel(cinematica, calidad_video, analisis_articular, ipt_eval["inputs_robustos"],
+                                       frames_valid, video_info_resp["tramo_corredor"])
 
         return {
             "status": "success",
@@ -653,6 +763,7 @@ async def process_video(
             "recomendaciones": recomendaciones,
             "analisis_zancadas": _zancadas,
             "cinematica_eventos": cinematica,
+            "nivel_analisis": nivel_analisis,
             "ai_evaluations": {
                 "praises": praises,
                 "anomalies": anomalies

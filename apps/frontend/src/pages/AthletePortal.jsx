@@ -30,6 +30,7 @@ import { zonasCuerpo } from '../services/visualizaciones.js';
 import { evaluable } from '../services/detalleAnalisis.js';
 import useCollaboration from '../hooks/useCollaboration.js';
 import { SemanaPlan } from '../components/CalendarioPlan.jsx';
+import { useCambios } from '../services/tiempoReal.js';
 
 /**
  * Entrenamiento de hoy: los ejercicios que asignó el entrenador, para marcarlos como hechos (misma API que
@@ -109,6 +110,11 @@ export default function AthletePortal() {
     loadPortal();
     return () => { alive = false; clearTimeout(timer); };
   }, []);
+
+  // Tiempo real (ADR-040): la revisión del entrenador, un análisis listo o un plan nuevo aparecen al instante.
+  useCambios(['analisis', 'subida', 'revision', 'plan', 'colaboracion', 'carga'], () => {
+    api.portal.getMe().then(data => { setPortalData(data); setError(null); }).catch(() => {});
+  });
 
   const athlete = portalData?.athlete;
   const progress = portalData?.progress;
@@ -209,7 +215,7 @@ export default function AthletePortal() {
               Índice de técnica (IPT)
               {deltaIpt != null && <> · <b className={deltaIpt >= 0 ? 'is-up' : 'is-down'}>{deltaIpt > 0 ? '+' : ''}{deltaIpt}</b> desde tu análisis anterior</>}
             </span>
-            {ultimo?.ic95 && <span className="mh-gauge-label">IC 95 %: {ultimo.ic95[0]}–{ultimo.ic95[1]}</span>}
+            {ultimo?.ic95 && <span className="mh-gauge-label">IC 95 %: {String(ultimo.ic95[0]).replace('.', ',')}–{String(ultimo.ic95[1]).replace('.', ',')}</span>}
           </> : ultimo ? <>
             <span className="mh-kicker">Tu último video no tuvo IPT</span>
             <p className="mh-gauge-empty">{ultimo.motivoSinIpt || 'El video no permitió comparar tu técnica con la referencia.'}</p>

@@ -92,9 +92,13 @@ function createVideoQueue({ pool, processJob, logger = console, ...options }) {
   /** Ejecuta un trabajo ya tomado y registra su resultado. */
   async function execute(job) {
     running++;
+    const tiempoReal = require('./tiempoReal');
+    const ids = { athleteId: job.row.athlete_id, sessionId: job.row.session_id };
+    tiempoReal.publicar('subida', ids);   // pasó a "analizando"
     try {
       const outcome = await processJob(job.row, job.key);
       if (outcome.status !== 'completed') await recordFailure(job.row, job.key, outcome);
+      tiempoReal.publicar(outcome.status === 'completed' ? 'analisis' : 'subida', ids);
     } catch (err) {
       // processJob ya traduce los errores conocidos; esto cubre fallos inesperados.
       logger.error('[cola-video] error inesperado en', job.row.id, err);

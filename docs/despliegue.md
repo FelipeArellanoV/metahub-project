@@ -37,6 +37,9 @@ Diferencias de producción respecto de desarrollo:
 - Modo demo, cuentas de demostración y video de muestra deshabilitados.
 - `RETENTION_DAYS` es obligatorio: la institución debe fijar cuánto tiempo se conservan los
   videos de menores antes de purgarlos.
+- `DATA_CONTROLLER_NAME` y `DATA_CONTACT_EMAIL` son obligatorios: se muestran en la página pública de
+  privacidad. Al eliminar la ficha de un atleta se borran también sus videos del disco, y un barrido diario
+  elimina los archivos que hayan quedado sin registro.
 - Cada servicio tiene *healthcheck*. Además, la API espera a que la base esté sana, las migraciones
   hayan terminado y el servicio de visión responda.
 
@@ -95,6 +98,12 @@ Todas son obligatorias:
 | `POSTGRES_DB` | `metahub` | Libre. |
 | `JWT_SECRET` | — | `openssl rand -hex 32` (mínimo 32 caracteres). |
 | `RETENTION_DAYS` | `365` | Plazo de conservación de videos que fije la institución. |
+| `DATA_CONTROLLER_NAME` | `Liceo Ejemplo` | Institución responsable de los datos. Aparece en `/privacidad`. |
+| `DATA_CONTACT_EMAIL` | `privacidad@ejemplo.cl` | Correo para consultas y solicitudes de acceso, corrección o eliminación de datos. |
+| `REGISTRO_ENTRENADORES` | `codigo` | `codigo` (se pide `CODIGO_REGISTRO`), `cerrado` o `abierto`. |
+| `CODIGO_REGISTRO` | — | `openssl rand -hex 8`. La institución lo entrega a sus entrenadores; cámbielo si se filtra. |
+| `BACKUP_PASSPHRASE` | — | Recomendado: `openssl rand -base64 32`. Cifra los respaldos; guárdela fuera del servidor. |
+| `SMTP_URL`, `MAIL_FROM` | — | Opcionales: correo para recuperar la contraseña. Sin ellos, el administrador genera el enlace (ver sección 8). |
 | `BACKUP_DIR` | `/srv/metahub/respaldos` | Ruta absoluta del paso 3. |
 | `BACKUP_HOUR_UTC` | `7` | Hora UTC del respaldo diario (7 UTC = 03:00–04:00 en Chile continental). |
 | `BACKUP_KEEP_DAYS` | `14` | Días que se conservan los respaldos. |
@@ -213,10 +222,33 @@ $C up -d
 ```
 
 (Cambie `metahub` por su `POSTGRES_DB` y elija el archivo que corresponda.)
+
+**Respaldo cifrado** (`metahub-*.dump.enc`, con `BACKUP_PASSPHRASE`): en el paso de `pg_restore`, descifre antes:
+
+```bash
+$C run --rm -e FRASE="<la frase guardada fuera del servidor>" --entrypoint sh backup -c '
+  psql -c "SELECT timescaledb_pre_restore();" &&
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:FRASE -in /backups/metahub-AAAAMMDDTHHMMSSZ.dump.enc \
+    | pg_restore --no-owner -d "$PGDATABASE";
+  psql -c "SELECT timescaledb_post_restore();"'
+```
+
+El cifrado se probó el 01-12-2026 con la base de desarrollo: el archivo queda ilegible sin la frase y, con ella,
+se descifra y lista sus 37 tablas.
 Este procedimiento se probó con un respaldo real de la base de desarrollo: los conteos de
 usuarios, atletas y videos coincidieron después de restaurar.
 
 ## 8. Operación diaria
+
+**App Android:** para publicar o actualizar el APK, compílelo antes de construir la imagen web:
+`bash apps/frontend/scripts/compilar-apk.sh https://<dominio> <versión>`. Detalles en `docs/app-android.md`.
+
+**Alguien olvidó su contraseña y no hay correo configurado:** genere un enlace de un solo uso (vence en 30 minutos) y
+entrégueselo en persona o por un canal seguro:
+
+```bash
+$C exec api-backend node scripts/enlace-restablecer.js correo@ejemplo.cl
+```
 
 ```bash
 C="docker compose -f docker-compose.prod.yml --env-file .env.production"
@@ -266,5 +298,8 @@ tiempo agotado) con esperas de 30 s, 60 s y 120 s. Los videos que fallan por su 
 - [ ] Hay al menos un archivo en `BACKUP_DIR` y la restauración se probó una vez.
 - [ ] Hay una copia de respaldos fuera del servidor y `BACKUP_PING_URL` configurado.
 - [ ] `sh deploy/verificar-despliegue.sh <dominio>` termina sin fallas.
-- [ ] La institución confirmó `RETENTION_DAYS`.
+- [ ] La institución confirmó `RETENTION_DAYS`, `DATA_CONTROLLER_NAME` y `DATA_CONTACT_EMAIL`, y revisó el texto de `/privacidad`.
+- [ ] `https://<dominio>/#/privacidad` muestra el responsable, el contacto y el plazo de conservación.
+- [ ] Se registró un entrenador con el código de invitación y se probó «¿Olvidaste tu contraseña?» (por correo o con `scripts/enlace-restablecer.js`).
+- [ ] `BACKUP_PASSPHRASE` está guardada fuera del servidor y los respaldos nuevos terminan en `.dump.enc`.
 - [ ] Se instaló la PWA en un celular y se subió un video de prueba hasta verlo en **Listo**.

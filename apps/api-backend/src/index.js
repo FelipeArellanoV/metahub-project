@@ -27,7 +27,7 @@ const app = require('./app');
 const path = require('path');
 const dbRepository = require('./db/repository');
 const { getPool } = require('./db/pgClient');
-const { purgarVideosVencidos } = require('./services/retencion');
+const { purgarVideosVencidos, purgarHuerfanos } = require('./services/retencion');
 const { createVideoQueue } = require('./services/videoQueue');
 const athleteVideoController = require('./controllers/athleteVideoController');
 
@@ -45,10 +45,13 @@ async function bootstrap() {
   });
   scheduleRetention();
   const queue = startVideoQueue();
+  // Avisos en tiempo real entre atleta y entrenador (ADR-040).
+  require('./services/tiempoReal').iniciar().catch(e => console.error('Tiempo real:', e.message));
 
   const shutdown = signal => {
     console.log(`${signal} recibido: cerrando la API.`);
     if (queue) queue.stop();
+    require('./services/tiempoReal').detener();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 10000).unref();
   };
@@ -77,6 +80,20 @@ function startVideoQueue() {
 // CU-08 / T-12: purga diaria de videos vencidos. Solo se activa si RETENTION_DAYS está definido
 // (no hay plazo por defecto: lo fija la institución). Sin la variable, no se elimina nada.
 function scheduleRetention() {
+  // Barrido diario de archivos huérfanos (ficha eliminada o subida interrumpida): siempre activo con PostgreSQL,
+  // porque borrar una ficha debe borrar sus videos aunque no haya plazo de conservación definido.
+  if (getPool()) {
+    const dir = process.env.VIDEO_STORAGE_DIR || path.join(__dirname, '../uploads');
+    const sweep = () => {
+      purgarHuerfanos({ pool: getPool(), rootDir: dir, dryRun: false })
+        .then(r => { if (r.huerfanos || r.errors.length) console.log(`Archivos huérfanos: ${r.filesDeleted} borrado(s), ${r.errors.length} error(es).`); })
+        .catch(e => console.error('Archivos huérfanos:', e.message));
+      // Tokens de renovación vencidos o revocados (ADR-040).
+      require('./services/sesiones').limpiar().catch(e => console.error('Sesiones vencidas:', e.message));
+    };
+    setTimeout(sweep, 2 * 60 * 1000).unref();
+    setInterval(sweep, 24 * 60 * 60 * 1000).unref();
+  }
   const retentionDays = Number(process.env.RETENTION_DAYS);
   if (!process.env.RETENTION_DAYS) return console.log('Retención: desactivada (RETENTION_DAYS no definido).');
   if (!Number.isInteger(retentionDays) || retentionDays < 1) return console.error('Retención: RETENTION_DAYS inválido; no se programa la purga.');

@@ -15,6 +15,11 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import { esAppNativa, instalarConexion, servidor } from './services/conexion.js';
+// Dirección del servidor y renovación de la sesión para todas las llamadas a /api (ADR-040).
+instalarConexion();
+// App Android (ADR-041): sin servidor configurado, lo primero es elegirlo.
+if (esAppNativa() && !servidor() && !String(window.location.hash).startsWith('#/servidor')) window.location.hash = '#/servidor';
 import './styles.css';
 import './professional-theme.css';
 import './motion.css';
@@ -79,8 +84,9 @@ class ErrorBoundary extends React.Component {
 }
 
 // PWA: el service worker solo se registra en la compilación de producción
-// (en desarrollo interferiría con la recarga en caliente de Vite).
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// (en desarrollo interferiría con la recarga en caliente de Vite). En la app Android los archivos ya vienen
+// dentro del APK, así que no se registra (ADR-041).
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !esAppNativa()) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(err => console.warn('No se pudo registrar el service worker:', err));
   });

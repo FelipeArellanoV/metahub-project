@@ -1,6 +1,10 @@
-fastapi>=0.100.0
-uvicorn>=0.22.0
-mediapipe>=0.10.0
-opencv-python-headless>=4.8.0
-numpy>=1.24.0
+# Versiones fijas: las mismas con las que pasan las pruebas (01-12-2026). Un rango abierto puede instalar en el
+# servidor una versión de MediaPipe u OpenCV distinta a la validada y cambiar las mediciones sin aviso.
+fastapi==0.162.0
+uvicorn==0.54.0
+mediapipe==1.2.0
+opencv-python-headless==5.0.0.93
+numpy==2.2.6
 python-multipart==0.0.32
+# MediaPipe instala además opencv-contrib-python; ambos aportan el módulo cv2, así que se fija en la misma versión.
+opencv-contrib-python==5.0.0.93

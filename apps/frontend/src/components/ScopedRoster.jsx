@@ -16,6 +16,7 @@ import FotogramasClave from './FotogramasClave.jsx';
 import HistoriaTecnica from './HistoriaTecnica.jsx';
 import {Flag} from 'lucide-react';
 import {perfilDeAnalisis,serieEvolucion} from '../services/informeIpt.js';
+import { useCambios } from '../services/tiempoReal.js';
 
 const titles={home:'Inicio',compare:'Comparación de sesiones',priority:'Prioridad de apoyo',reports:'Ficha de progreso',sessions:'Sesiones',club:'Atletas del club'};
 const date=v=>new Date(v).toLocaleString('es-CL');
@@ -37,7 +38,7 @@ function ProfileSkeleton({label}){
   <div className="mh-skeleton-facts">{[0,1,2,3].map(i=><div className="mh-skeleton-stack" key={i}><Skeleton width="70%" height={10}/><Skeleton width="50%" height={14}/></div>)}</div>
  </div>;
 }
-const fmt1=v=>Number(v).toFixed(1);
+const fmt1=v=>Number(v).toFixed(1).replace('.', ',');
 const fechaCorta=v=>new Date(v).toLocaleDateString('es-CL',{day:'numeric',month:'short'});
 const CONFIANZA={alta:['ok','Confianza alta'],media:['warn','Confianza media'],baja:['warn','Confianza baja']};
 /** Tarjeta protagonista: IPT del último análisis del atleta elegido y sus mediciones guardadas. */
@@ -181,6 +182,10 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
   },15000);
   return ()=>clearInterval(timer);
  },[id]);
+ // Tiempo real (ADR-040): la ficha del atleta elegido se actualiza al instante con lo que él o el equipo hagan.
+ useCambios(['analisis','subida','revision','plan','carga','colaboracion','consentimiento'],()=>{
+  clubRequest('/roster/'+encodeURIComponent(id),'GET').then(data=>setDetail(d=>d&&d.athlete.id===data.athlete.id?data:d)).catch(()=>{});
+ },{athleteId:id?Number(id):null,activo:Boolean(id)});
  const current=detail?.athlete.id===Number(id)?detail:null;
  const sessions=current?.sessions||[];
  const first=sessions.find(s=>String(s.id)===sessionA),last=sessions.find(s=>String(s.id)===sessionB);
@@ -333,7 +338,7 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
        </div>
        <div className="roster-delta"><TrendingUp size={24}/>
         {sessionA===sessionB ? <span>Selecciona dos sesiones distintas.</span> : scoredFirst&&scoredLast ? <>
-         <strong>{last.iptScore-first.iptScore>0?'+':''}{(last.iptScore-first.iptScore).toFixed(1)} puntos</strong><span>Diferencia entre las sesiones seleccionadas</span>
+         <strong>{last.iptScore-first.iptScore>0?'+':''}{(last.iptScore-first.iptScore).toFixed(1).replace('.', ',')} puntos</strong><span>Diferencia entre las sesiones seleccionadas</span>
         </> : <span>Ambas sesiones deben tener análisis para calcular la diferencia.</span>}
        </div>
        {first&&last&&new Date(last.sessionDate)<new Date(first.sessionDate)&&<p>La sesión de control es anterior a la inicial. Revisa el orden elegido.</p>}

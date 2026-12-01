@@ -130,8 +130,8 @@ export default function Compare() {
         unit: 'pts',
         before: formatearMetrica(sA.ipt,1),
         after: formatearMetrica(sB.ipt,1),
-        diff: `${diffIpt >= 0 ? '+' : ''}${diffIpt.toFixed(1)} pts`,
-        percent: `${diffIpt >= 0 ? '+' : ''}${sA.ipt > 0 ? ((diffIpt / sA.ipt) * 100).toFixed(1) : 0}%`,
+        diff: `${diffIpt >= 0 ? '+' : ''}${diffIpt.toFixed(1).replace('.', ',')} pts`,
+        percent: `${diffIpt >= 0 ? '+' : ''}${sA.ipt > 0 ? ((diffIpt / sA.ipt) * 100).toFixed(1).replace('.', ',') : 0}%`,
         positive: diffIpt >= 0,
         interpretation: 'Eficiencia técnica global consolidada',
         icon: <Sparkles size={16} />
@@ -153,7 +153,7 @@ export default function Compare() {
         before: `${formatearMetrica(sA.strideLengthM,2)} m`,
         after: `${formatearMetrica(sB.strideLengthM,2)} m`,
         diff: `${diffStride >= 0 ? '+' : ''}${diffStride.toFixed(2)} m`,
-        percent: `${diffStride >= 0 ? '+' : ''}${sA.strideLengthM > 0 ? ((diffStride / sA.strideLengthM) * 100).toFixed(1) : 0}% amplitud`,
+        percent: `${diffStride >= 0 ? '+' : ''}${sA.strideLengthM > 0 ? ((diffStride / sA.strideLengthM) * 100).toFixed(1).replace('.', ',') : 0}% amplitud`,
         positive: diffStride >= 0,
         interpretation: 'Amplitud de ataque sin sobrezancada',
         icon: <Gauge size={16} />
@@ -164,7 +164,7 @@ export default function Compare() {
         before: `${formatearMetrica(sA.speedMs,2)} m/s`,
         after: `${formatearMetrica(sB.speedMs,2)} m/s`,
         diff: `${diffSpeed >= 0 ? '+' : ''}${diffSpeed.toFixed(2)} m/s`,
-        percent: `${(sB.speedMs * 3.6).toFixed(1)} km/h (antes ${(sA.speedMs * 3.6).toFixed(1)})`,
+        percent: `${(sB.speedMs * 3.6).toFixed(1).replace('.', ',')} km/h (antes ${(sA.speedMs * 3.6).toFixed(1).replace('.', ',')})`,
         positive: diffSpeed >= 0,
         interpretation: 'Incremento neto de velocidad lineal',
         icon: <Zap size={16} />
@@ -174,7 +174,7 @@ export default function Compare() {
         unit: 'grados',
         before: `${formatearMetrica(sA.kneeAngle,1)}°`,
         after: `${formatearMetrica(sB.kneeAngle,1)}°`,
-        diff: `${diffKnee >= 0 ? '+' : ''}${diffKnee.toFixed(1)}°`,
+        diff: `${diffKnee >= 0 ? '+' : ''}${diffKnee.toFixed(1).replace('.', ',')}°`,
         percent: diffKnee >= 0 ? 'Mayor elevación de ataque' : 'Recobro más plano',
         positive: diffKnee >= 0,
         interpretation: 'Reducción del momento de inercia de la pierna libre',
@@ -270,7 +270,7 @@ export default function Compare() {
               {!Number.isFinite(sB.ipt) && <small className="mh-compare-noipt">Sin IPT en esta sesión</small>}
             </div>
             {iptDiff != null && (
-              <span className={'mh-chip ' + (iptDiff >= 0 ? 'ok' : 'bad')}>{iptDiff >= 0 ? '+' : ''}{iptDiff.toFixed(1)} IPT</span>
+              <span className={'mh-chip ' + (iptDiff >= 0 ? 'ok' : 'bad')}>{iptDiff >= 0 ? '+' : ''}{iptDiff.toFixed(1).replace('.', ',')} IPT</span>
             )}
           </motion.section>
 

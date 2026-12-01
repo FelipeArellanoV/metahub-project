@@ -35,6 +35,11 @@ import Collaboration from './pages/Collaboration.jsx';
 import Clubs from './pages/Clubs.jsx';
 const InformeSesion = lazy(() => import('./pages/InformeSesion.jsx'));
 const Calendario = lazy(() => import('./pages/Calendario.jsx'));
+const Privacidad = lazy(() => import('./pages/Privacidad.jsx'));
+const Recuperar = lazy(() => import('./pages/RecuperarAcceso.jsx').then(m => ({ default: m.Recuperar })));
+const Restablecer = lazy(() => import('./pages/RecuperarAcceso.jsx').then(m => ({ default: m.Restablecer })));
+const Servidor = lazy(() => import('./pages/AppAndroid.jsx').then(m => ({ default: m.Servidor })));
+const DescargarApp = lazy(() => import('./pages/AppAndroid.jsx').then(m => ({ default: m.DescargarApp })));
 
 /**
  * Componente de orden superior que restringe el acceso a usuarios autenticados y con rol autorizado
@@ -98,6 +103,14 @@ export default function App() {
         <Route path="/informe" element={<ProtectedRoute allowedRoles={['atleta','entrenador']}><InformeSesion /></ProtectedRoute>} />
         <Route path="/clubs" element={<ProtectedRoute allowedRoles={['entrenador']}><Clubs /></ProtectedRoute>} />
         <Route path="/collaboration" element={<ProtectedRoute allowedRoles={['atleta', 'entrenador']}><Collaboration /></ProtectedRoute>} />
+        {/* Pública: se puede leer antes de crear una cuenta o de firmar el consentimiento. */}
+        <Route path="/privacidad" element={<Privacidad />} />
+        {/* Recuperar el acceso (ADR-039): públicas, sin sesión. */}
+        <Route path="/recuperar" element={<Recuperar />} />
+        <Route path="/restablecer" element={<Restablecer />} />
+        {/* App Android sin Play Store (ADR-041): servidor de la app y descarga del APK. */}
+        <Route path="/servidor" element={<Servidor />} />
+        <Route path="/app-android" element={<DescargarApp />} />
         <Route
           path="/login"
           element={

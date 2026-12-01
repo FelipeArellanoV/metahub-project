@@ -177,6 +177,23 @@ async function dispatch(req, res) {
     return res.json({ status: 'ok', service: 'metahub-api-backend' });
   }
 
+  // Avisos en tiempo real (ADR-040): conexión Server-Sent Events autenticada con el token de acceso.
+  if (method === 'GET' && url === '/api/eventos') {
+    return require('./services/tiempoReal').conectar(req, res);
+  }
+
+  // Datos públicos de la página de privacidad: quién es responsable, cómo contactarlo y el plazo de conservación de
+  // los videos. Salen de la configuración del servidor (los define la institución), no se inventan en la interfaz.
+  if (method === 'GET' && url === '/api/privacidad') {
+    const dias = Number(process.env.RETENTION_DAYS);
+    return res.json({
+      responsable: process.env.DATA_CONTROLLER_NAME || null,
+      contacto: process.env.DATA_CONTACT_EMAIL || null,
+      retencionDias: Number.isInteger(dias) && dias > 0 ? dias : null,
+      asistenteIA: Boolean(process.env.ANTHROPIC_API_KEY)
+    });
+  }
+
   if (url === '/api/organization') {
     return verifyToken(req, res, () => organizationController.handle(req, res));
   }
@@ -195,6 +212,25 @@ async function dispatch(req, res) {
 
   if (method === 'POST' && url === '/api/auth/login') {
     return authController.login(req, res);
+  }
+
+  // Sesiones renovables (ADR-040).
+  if (method === 'POST' && url === '/api/auth/refresh') {
+    return authController.refresh(req, res);
+  }
+  if (method === 'POST' && url === '/api/auth/logout') {
+    return authController.logout(req, res);
+  }
+
+  // Acceso a la cuenta (ADR-039): política de registro y recuperación de contraseña.
+  if (method === 'GET' && url === '/api/auth/config') {
+    return authController.getConfig(req, res);
+  }
+  if (method === 'POST' && url === '/api/auth/password/forgot') {
+    return authController.forgotPassword(req, res);
+  }
+  if (method === 'POST' && url === '/api/auth/password/reset') {
+    return authController.resetPassword(req, res);
   }
 
   // Rutas protegidas - Perfil del usuario
@@ -318,6 +354,13 @@ async function dispatch(req, res) {
         if (method === 'GET' && sessionsMatch) {
           req.params = { athleteId: sessionsMatch[1] };
           return sessionController.getAthleteSessions(req, res);
+        }
+
+        // POST /api/athletes/:id/enlace-acceso (ADR-039): enlace para que el atleta elija una contraseña nueva
+        const accesoMatch = url.match(/^\/api\/athletes\/(\d+)\/enlace-acceso$/);
+        if (method === 'POST' && accesoMatch) {
+          req.params = { id: accesoMatch[1] };
+          return athleteController.enlaceAcceso(req, res);
         }
 
         // GET o POST /api/athletes/:id/consents (CU-07 / HU-10)

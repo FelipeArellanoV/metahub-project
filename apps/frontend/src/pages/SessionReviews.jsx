@@ -10,6 +10,7 @@ import {Link} from 'react-router-dom';
 import {DetalleSesion,PorQue} from '../components/DetalleAnalisis.jsx';
 import {RespaldoEvidencia,AsistenteTecnico} from '../components/Evidencia.jsx';
 import VisualizacionesTecnicas from '../components/VisualizacionesTecnicas.jsx';
+import { useCambios } from '../services/tiempoReal.js';
 const labels={pending:'Pendiente de revisión',reviewed:'Revisada',requires_new_video:'Solicita nueva captura'};
 const date=v=>new Date(v).toLocaleString('es-CL',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function ReviewCard({session,tasks,canEdit,onReload,athleteId,coach}){
@@ -111,6 +112,8 @@ export default function SessionReviews(){
   setData(null);reload();const timer=setInterval(()=>{if(!document.hidden)reload();},15000);
   return()=>{clearInterval(timer);generation.current++;};
  },[reload]);
+ // Tiempo real (ADR-040): un análisis, una revisión, un ejercicio o la carga del atleta aparecen al instante.
+ useCambios(['revision','analisis','subida','colaboracion','carga'],()=>reload());
  const visible=data?.sessions.filter(s=>(filter==='all'||s.reviewStatus===filter)&&(!selectedSession||String(s.id)===selectedSession))||[];
  return <Layout><div className="feature-page feature-reviews"><PageHeader eyebrow="ANÁLISIS" title={coach?'Revisiones':'Revisiones y plan'}
  description="Observaciones del entrenador y ejercicios vinculados a cada evaluación."

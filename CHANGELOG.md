@@ -2,6 +2,74 @@
 
 Reconstruido el 2026-10-30 a partir del historial de git (rama `main`). Los mensajes originales se conservan entre paréntesis.
 
+## [Sin publicar] 2026-12-01: app Android sin Play Store (ADR-041)
+### Agregado
+- **APK de MetaHub** con Capacitor 9, compilado y firmado en Docker con `apps/frontend/scripts/compilar-apk.sh`.
+  - Se descarga desde el propio servidor en «App para Android» (`/#/app-android`), con su versión y su huella SHA-256.
+  - La pantalla **Servidor** guarda y cambia la dirección.
+- La API acepta el origen de la app (`https://localhost`). nginx sirve `/descargas/`.
+- Guía: `docs/app-android.md`.
+
+## [Sin publicar] 2026-12-01: sesiones renovables y tiempo real (ADR-040)
+### Corregido
+- **La sesión ya no se cierra cada 15 minutos.** Un token de renovación (solo su hash en la base) rota en cada uso y dura 30 días. Su reutilización cierra todas las sesiones, y cerrar sesión lo revoca. Migración `013_sesiones_renovables.sql`.
+### Agregado
+- **Tiempo real entre atleta y entrenador:** PostgreSQL `LISTEN/NOTIFY` y Server-Sent Events (`/api/eventos`). Análisis, subidas, revisiones, plan, carga, mensajes y consentimiento aparecen al instante a quien tiene permiso. Los avisos no llevan datos personales.
+
+## [Sin publicar] 2026-12-01: acceso a la cuenta y respaldos cifrados (ADR-039)
+### Agregado
+- **«¿Olvidaste tu contraseña?»** con un enlace de un solo uso: vence en 30 minutos y solo se guarda su hash.
+  - Llega por correo si hay SMTP.
+  - Si no, lo genera el administrador (`scripts/enlace-restablecer.js`) o el entrenador desde la ficha de su atleta.
+- **Registro de entrenadores por código de invitación** (por defecto en producción), cerrado o abierto (`REGISTRO_ENTRENADORES`, `CODIGO_REGISTRO`).
+- **Respaldos cifrados** con `BACKUP_PASSPHRASE` (AES-256 y PBKDF2), verificados al crearlos.
+- Migración `012_recuperar_contrasena.sql`.
+### Corregido
+- La lista de atletas desde PostgreSQL no indicaba si el atleta tenía cuenta.
+- El fondo de las páginas públicas en el tema oscuro.
+
+## [Sin publicar] 2026-12-01: preparación para el lanzamiento (ADR-038)
+### Corregido
+- **Al eliminar la ficha de un atleta, ahora se borran también sus videos y trayectorias del disco.** Antes quedaban sin registro y sin purga.
+- Barrido diario de archivos huérfanos.
+- Los números usan coma decimal en el Inicio, Comparar, el Portal, el Laboratorio y Mi evolución.
+### Seguridad
+- Se actualizó react-router a 7.18.7 (GHSA-wrjc-x8rr-h8h6). `npm audit` queda sin vulnerabilidades.
+- Las versiones de Python quedan fijas en `requirements.txt`, incluido `opencv-contrib-python`.
+### Agregado
+- **Página pública `/privacidad`**, con un enlace en el inicio de sesión y en Ajustes, y el endpoint `GET /api/privacidad`.
+- `DATA_CONTROLLER_NAME` y `DATA_CONTACT_EMAIL` pasan a ser obligatorias en producción.
+### Cambiado
+- La guía de grabación indica 5–6 m (antes 10 m), partida lanzada, una sola persona en la imagen y enviar el archivo original.
+- El ejemplo de correo del inicio de sesión es neutro.
+
+## [Sin publicar] 2026-12-01: nivel del análisis y condiciones reales de grabación (ADR-037)
+### Agregado
+- **«Qué se pudo medir con este video»** al inicio del detalle técnico.
+  - Muestra el nivel (completo, técnico, básico, descriptivo o no analizable), lo comparado, lo no medido con su motivo y qué cambiar en la próxima toma.
+  - En el nivel descriptivo muestra los rangos del tramo, sin puntaje ni fallas.
+- **Factor de cámara lenta verificado:**
+  - se lee del archivo (`com.android.capture.fps`);
+  - se corrige si es imposible (más de 1000 c/s reales);
+  - se avisa si la frecuencia de paso no calza.
+- **Varias personas por cuadro:** el detector entrega hasta 3 poses y se elige al corredor.
+### Cambiado
+- **Si la calidad del video es «insuficiente», no se compara con la referencia:** no hay IPT, ni fallas, ni línea base con ese video. Antes el IPT se mostraba igual.
+- Pruebas:
+  - servicio de visión: 110, con `test_nivel_analisis.py` y `test_camara_lenta.py`;
+  - frontend: 88, con `nivel-analisis.test.mjs`;
+  - backend: la prueba 10c.
+
+## [Sin publicar] 2026-12-01: tramo del corredor y zoom de búsqueda (ADR-036)
+### Cambiado
+- **Servicio de visión:** una pasada previa identifica al corredor (la persona que más se desplaza en horizontal) y solo se analiza su tramo.
+  - Si se ve chico (menos del 30 % del alto del cuadro), se busca en un recorte ampliado.
+  - Las detecciones de otras personas se descartan.
+- En 6 de los 7 videos reales del 30-11, la detección subió de 22–85 % a 65–96 %.
+- No se cambió ningún umbral, y el tamaño del atleta se sigue evaluando sobre el cuadro original.
+- `video_info` trae `tramo_corredor`, `frames_pose_por_zoom`, `detecciones_descartadas_otra_persona` y `frames_fuera_de_tramo`.
+- Pruebas: `test_zoom_corredor.py` (7). El servicio de visión pasa de 89 a 98 pruebas.
+
 ## [Sin publicar] 2026-11-30: plan de entrenamiento con calendario (ADR-035)
 ### Agregado
 - **Calendario** (`/calendar`) para el entrenador y el alumno, con vista de semana y de mes y el detalle de cada día.

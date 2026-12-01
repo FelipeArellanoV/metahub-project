@@ -8,7 +8,9 @@
 
 # http:// -> https:// lo hace Caddy automáticamente.
 {$DOMAIN} {
-	encode zstd gzip
+	# Se comprime todo salvo los avisos en tiempo real (ADR-040): comprimirlos los retendría en un búfer.
+	@comprimible not path /api/eventos
+	encode @comprimible zstd gzip
 
 	header {
 		# Solo HTTPS durante un año (los navegadores no volverán a intentar HTTP).
@@ -24,6 +26,8 @@
 	reverse_proxy frontend:80 {
 		# Caddy no confía en X-Forwarded-For entrante: lo reemplaza por la IP real del cliente.
 		header_up X-Forwarded-Proto {scheme}
+		# Entrega inmediata de los avisos en tiempo real (text/event-stream).
+		flush_interval -1
 	}
 
 	log {

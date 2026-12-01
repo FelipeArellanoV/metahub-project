@@ -81,17 +81,19 @@ function setup({consent=true,cv='ok',consentRows=[]}={}){
   return{ok:true,status:200,json:async()=>CV};
  };
  const errors=[];
+ const avisos=[];   // avisos en tiempo real publicados por el controlador (ADR-040)
  const sandbox={module:{exports:{}},exports:{},__dirname:path.resolve(__dirname,'../src/controllers'),
   require:name=>name==='../db/repository'?repo:name==='../db/pgClient'?{getPool:()=>pool}:
    name==='./sessionController'?require('../src/controllers/sessionController'):
-   name==='../services/athleteAccess'?require('../src/services/athleteAccess'):require(name),
+   name==='../services/athleteAccess'?require('../src/services/athleteAccess'):
+   name==='../services/tiempoReal'?{publicar:(tipo,datos)=>avisos.push({tipo,...datos})}:require(name),
   process:{env:{VIDEO_STORAGE_DIR:storage,CV_SERVICE_URL:'http://cv.test'}},
   console:{...console,error:(...a)=>errors.push(a.map(String).join(' '))},URL,AbortSignal,FormData,fetch:fetchDouble};
  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname,'../src/controllers/athleteVideoController.js'),'utf8'),sandbox);
  const controller=sandbox.module.exports;
  let notified=0;controller.setQueueNotifier(()=>notified++);
  const queue=createVideoQueue({pool,processJob:controller.processJob,maxAttempts:3,backoffSeconds:30,logger:{log(){},error(){}}});
- return{handle:controller.handle,controller,queue,db,storage,state,errors,notified:()=>notified};
+ return{handle:controller.handle,controller,queue,db,storage,state,errors,avisos,notified:()=>notified};
 }
 async function call(handle,user,url,method,body){
  const req=Readable.from(body?[body]:[]);
@@ -112,6 +114,7 @@ test('T-05: la subida responde de inmediato con el video en cola, sin analizarlo
  assert.equal(s.db.cvCalls,0,'la subida no debe esperar al servicio de visión');
  assert.equal(s.notified(),1,'la subida despierta a la cola');
  assert.ok(fs.existsSync(path.join(s.storage,s.db.uploads[0].stored_name)),'el archivo debe existir en disco');
+ assert.deepEqual(s.avisos,[{tipo:'subida',athleteId:10,sessionId:1}],'la subida avisa en tiempo real al entrenador y al atleta (ADR-040)');
 });
 test('T-05: reintentar la misma carga (mismo requestId) no duplica video ni sesión',async()=>{
  const s=setup();await call(s.handle,COACH,UP,'POST',VIDEO);

@@ -213,6 +213,7 @@ async function crear(user, body = {}) {
     await client.query('INSERT INTO collaboration_events(id,athlete_id,actor_id,kind,entity_id) VALUES($1,$2,$3,$4,$5)',
       [crypto.randomUUID(), athlete.id, user.id, 'plan.create', id]);
     await client.query('COMMIT');
+    require('./tiempoReal').publicar('plan', { athleteId: athlete.id });
     return { plan: id, actividades: plan.ocurrencias.length };
   } catch (error) {
     await client.query('ROLLBACK');
@@ -249,7 +250,7 @@ async function marcar(user, itemId, body = {}) {
     RETURNING i.id, i.plan_id AS "planId", to_char(i.fecha,'YYYY-MM-DD') AS fecha, i.tipo, i.drill_id AS "drillId", i.title,
       i.dose, i.details, i.done, i.done_at AS "doneAt", i.version`,
   [body.done, itemId, athlete.id, version, hoyStr]);
-  if (r.rows[0]) return { record: r.rows[0] };
+  if (r.rows[0]) { require('./tiempoReal').publicar('plan', { athleteId: athlete.id }); return { record: r.rows[0] }; }
   const actual = (await pool.query(`SELECT to_char(i.fecha,'YYYY-MM-DD') AS fecha, i.version, p.cancelled FROM training_plan_items i
     JOIN training_plans p ON p.id=i.plan_id WHERE i.id=$1 AND i.athlete_id=$2`, [itemId, athlete.id])).rows[0];
   if (!actual) fail(404, 'Actividad no encontrada.');
@@ -275,6 +276,7 @@ async function cancelar(user, planId) {
   if (!r.rows[0]) fail(404, 'Plan no encontrado.');
   await pool.query('INSERT INTO collaboration_events(id,athlete_id,actor_id,kind,entity_id) VALUES($1,$2,$3,$4,$5)',
     [crypto.randomUUID(), r.rows[0].athlete_id, user.id, 'plan.cancel', planId]);
+  require('./tiempoReal').publicar('plan', { athleteId: r.rows[0].athlete_id });
   return { plan: planId, cancelled: true };
 }
 

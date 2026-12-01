@@ -1,0 +1,30 @@
+/* Privacidad y datos: página pública de lectura (01-12-2026). */
+.pv-page{min-height:100dvh;background:var(--mh-bg)}
+.pv{max-width:680px;margin:0 auto;padding:20px 18px 56px;color:var(--mh-text-2);font-size:15px;line-height:1.6}
+.pv-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--mh-accent-text);font-weight:600;text-decoration:none}
+.pv-head{margin:8px 0 18px}
+.pv-icon{display:inline-flex;width:48px;height:48px;align-items:center;justify-content:center;border-radius:14px;background:var(--mh-surface-2);color:var(--mh-accent-text)}
+.pv h1{margin:12px 0 6px;font:800 30px/1.1 var(--mh-display);color:var(--mh-text);letter-spacing:.2px}
+.pv-head p{margin:0;color:var(--mh-muted)}
+.pv section{padding:16px 0;border-top:1px solid var(--mh-line)}
+.pv h2{margin:0 0 6px;font:700 17px var(--mh-sans);color:var(--mh-text)}
+.pv p{margin:6px 0}
+.pv ul{margin:6px 0;padding-left:20px;display:grid;gap:6px}
+.pv b{color:var(--mh-text)}
+.pv a{color:var(--mh-accent-text)}
+.pv-note{font-size:13px;color:var(--mh-muted)}
+/* Recuperar el acceso (ADR-039) */
+.pv-auth{max-width:460px}
+.pv-form{display:grid;gap:8px;margin-top:14px}
+.pv-form label{font-size:13px;font-weight:600;color:var(--mh-text)}
+.pv-form .submit-btn{margin-top:10px}
+.pv-ok{padding:12px 14px;border-radius:12px;background:var(--mh-ok-bg);color:var(--mh-ok);font-weight:600}
+.pv-error{margin:4px 0 0;padding:10px 12px;border-radius:12px;background:var(--mh-bad-bg);color:var(--mh-bad);font-size:14px}
+.pv-link-btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;margin-top:10px}
+/* App Android (ADR-041) */
+.pv ol{margin:6px 0;padding-left:20px;display:grid;gap:8px}
+.pv-copiar{margin-left:8px;display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--mh-line);background:var(--mh-surface-2);color:var(--mh-text);font-size:12px;cursor:pointer}
+.pv-hash{display:flex;gap:6px;align-items:flex-start;font-size:12px;word-break:break-all}
+.pv-hash code{font-size:11.5px}
+.pv-note svg{vertical-align:-2px}
+.pv a.submit-btn{color:var(--mh-accent-ink)}

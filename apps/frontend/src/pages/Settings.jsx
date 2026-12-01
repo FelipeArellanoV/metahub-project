@@ -6,15 +6,16 @@
  *  - Instalar la app: aviso real del navegador (beforeinstallprompt) o instrucciones de iOS.
  *  - Cerrar sesión.
  */
-import { Download, LogOut, Smartphone } from 'lucide-react';
+import { Download, LogOut, ShieldCheck, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Layout, PageHeader } from '../components/UI.jsx';
 import api from '../services/api.js';
 import OrganizationProfile from '../components/OrganizationProfile.jsx';
 import { ThemeSwitch } from '../components/Theme.jsx';
 import { useInstallPrompt } from '../hooks/useInstallPrompt.js';
 import { cardVariants, motion, staggerVariants } from '../components/Motion.jsx';
+import { cerrarSesion, esAppNativa, servidor } from '../services/conexion.js';
 
 function storedUser() {
   try { return JSON.parse(localStorage.getItem('metahub_user') || 'null'); } catch { return null; }
@@ -37,8 +38,8 @@ export default function Settings() {
   const role = user?.role === 'atleta' ? 'Atleta' : 'Entrenador';
 
   function logout() {
-    localStorage.removeItem('metahub_token');
-    localStorage.removeItem('metahub_user');
+    // Revoca la sesión de este dispositivo en el servidor (ADR-040).
+    cerrarSesion();
     navigate('/login');
   }
 
@@ -84,6 +85,23 @@ export default function Settings() {
               </button>
             )}
           </div>
+        </motion.section>
+
+        <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-privacidad">
+          <h2 id="mh-privacidad" className="mh-block-title">Privacidad</h2>
+          {esAppNativa()
+            ? <Link to="/servidor" className="mh-row-card mh-row-link">
+                <span className="mh-row-icon" aria-hidden="true"><Smartphone size={20} /></span>
+                <span className="mh-row-text"><strong>Servidor</strong><small>{servidor() || 'Sin configurar'}</small></span>
+              </Link>
+            : <Link to="/app-android" className="mh-row-card mh-row-link">
+                <span className="mh-row-icon" aria-hidden="true"><Smartphone size={20} /></span>
+                <span className="mh-row-text"><strong>App para Android</strong><small>Descárgala desde aquí, sin Play Store.</small></span>
+              </Link>}
+          <Link to="/privacidad" className="mh-row-card mh-row-link">
+            <span className="mh-row-icon" aria-hidden="true"><ShieldCheck size={20} /></span>
+            <span className="mh-row-text"><strong>Privacidad y datos</strong><small>Qué se guarda, quién lo ve, cuánto se conserva y cómo pedir que se elimine.</small></span>
+          </Link>
         </motion.section>
 
         <motion.div variants={cardVariants}>

@@ -64,7 +64,7 @@ async function guardar(user, sessionId, body) {
   if (!Number.isSafeInteger(id) || id < 1) fail(400, 'Identificador de sesión inválido.');
   const d = validar(body);
   const ses = (await pool.query(
-    'SELECT s.id, a.trainer_id AS "trainerId", a.user_id AS "userId" FROM sessions s JOIN athletes a ON a.id = s.athlete_id WHERE s.id = $1',
+    'SELECT s.id, s.athlete_id AS "athleteId", a.trainer_id AS "trainerId", a.user_id AS "userId" FROM sessions s JOIN athletes a ON a.id = s.athlete_id WHERE s.id = $1',
     [id])).rows[0];
   if (!ses) fail(404, 'Sesión no encontrada.');
   const permitido = (user.role === 'entrenador' && ses.trainerId === user.id) || (user.role === 'atleta' && ses.userId === user.id);
@@ -75,6 +75,7 @@ async function guardar(user, sessionId, body) {
     ON CONFLICT (session_id) DO UPDATE SET rpe=EXCLUDED.rpe, molestia=EXCLUDED.molestia, nota=EXCLUDED.nota,
       recorded_by=EXCLUDED.recorded_by, updated_at=CURRENT_TIMESTAMP
     RETURNING *`, [id, d.rpe, d.molestia, d.nota, user.id]);
+  require('./tiempoReal').publicar('carga', { athleteId: ses.athleteId, sessionId: id });
   return { sessionId: id, carga: fila(r.rows[0]) };
 }
 

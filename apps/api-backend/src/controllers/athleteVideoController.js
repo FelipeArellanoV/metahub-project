@@ -330,6 +330,7 @@ async function upload(req, res) {
       client.release();
     }
     notifyQueue();
+    require('../services/tiempoReal').publicar('subida', { athleteId: row.athlete_id, sessionId: row.session_id });
     return res.status(201).json({ uploadId: row.id, sessionId: row.session_id, status: 'queued' });
   } catch (err) {
     req.resume();

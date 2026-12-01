@@ -11,6 +11,7 @@ import api from '../services/api.js';
 import {AnimatePresence} from 'framer-motion';
 import {AnalysisProgress,Skeleton,SkeletonList,cardVariants,listItemVariants,motion,staggerVariants} from '../components/Motion.jsx';
 import '../upload-queue.css';
+import { useCambios } from '../services/tiempoReal.js';
 
 const POLL_MS=4000;
 
@@ -52,6 +53,8 @@ export default function UploadVideo(){
  // Mientras haya videos en cola o analizándose, el historial se actualiza solo.
  // Se pausa con la pestaña oculta y se reanuda al volver.
  const polling=needsPolling(videos);
+ // Tiempo real (ADR-040): el estado de cada video (en cola, analizando, listo) cambia al instante.
+ useCambios(['subida','analisis'],()=>{load().catch(()=>{});});
  useEffect(()=>{
   if(!polling)return;
   const timer=setInterval(()=>{if(document.visibilityState==='visible')load().catch(()=>{});},POLL_MS);

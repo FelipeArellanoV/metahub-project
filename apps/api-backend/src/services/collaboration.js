@@ -188,6 +188,7 @@ async function mutate(user, athleteId, kind, entityId, body) {
       'INSERT INTO collaboration_receipts(actor_id,request_id,athlete_id,fingerprint,result) VALUES($1,$2,$3,$4,$5)',
       [user.id, requestId, athlete.id, fp, JSON.stringify(response)]);
     await client.query('COMMIT');
+    require('./tiempoReal').publicar('colaboracion', { athleteId: athlete.id });
     return response;
   } catch (error) {
     await client.query('ROLLBACK');

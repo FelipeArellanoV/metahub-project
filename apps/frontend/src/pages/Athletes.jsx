@@ -23,6 +23,7 @@ import {
 import api from '../services/api.js';
 import ScopedRoster from '../components/ScopedRoster.jsx';
 import ConsentPanel from '../components/ConsentPanel.jsx';
+import AccesoAtleta from '../components/AccesoAtleta.jsx';
 import { AnimatePresence } from 'framer-motion';
 import { EASE_OUT, Skeleton, motion } from '../components/Motion.jsx';
 import { CATEGORIAS, categoriaPorEdad } from '../services/categoria.js';
@@ -356,6 +357,7 @@ export default function Athletes() {
                       "{selectedAthlete.notes}"
                     </p>
                   </div>
+                  {selectedAthlete.hasAccount && <AccesoAtleta athleteId={selectedAthlete.id} />}
                 </div>
               )}
 

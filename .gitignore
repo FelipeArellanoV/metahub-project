@@ -33,3 +33,6 @@ apps/api-backend/uploads/
 # Configuración y respaldos de producción (contienen secretos y datos personales)
 .env.production
 backups/
+
+# App Android (ADR-041): el APK se compila con apps/frontend/scripts/compilar-apk.sh; no se versiona.
+apps/frontend/public/descargas/

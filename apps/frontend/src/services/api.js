@@ -136,6 +136,9 @@ export const api = {
     },
 
     // Historial formal de consentimientos informados (apoderado, fechas, revocaciones)
+    async enlaceAcceso(id) {
+      return request(`${API_BASE}/api/athletes/${id}/enlace-acceso`, { method: 'POST' });
+    },
     async getConsents(id) {
       return request(`${API_BASE}/api/athletes/${id}/consents`);
     },

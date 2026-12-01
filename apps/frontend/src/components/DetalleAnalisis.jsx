@@ -1,10 +1,10 @@
 // Bloques de detalle de un análisis (ADR-026). Muestran solo lo que el análisis guardó; lo que falta se dice.
 import {useMemo,useState} from 'react';
-import {AlertTriangle,CheckCircle2,Lightbulb,MessageSquareQuote,Ban,TrendingDown,TrendingUp,Minus} from 'lucide-react';
+import {AlertTriangle,CheckCircle2,Lightbulb,MessageSquareQuote,Ban,TrendingDown,TrendingUp,Minus,Info,Camera} from 'lucide-react';
 import {f1,useAncho} from './GraficosIpt.jsx';
 import {
  ESTADO_VARIABLE,GLOSARIO,calidadToma,datosSprint,diferenciasEntre,explicacion,focoDelAtleta,motivosConfianza,
- perfilComparado,resumenAtleta,tablaVariables,valoresPorPaso
+ nivelAnalisis,perfilComparado,resumenAtleta,tablaVariables,valoresPorPaso
 } from '../services/detalleAnalisis.js';
 import {bandaZ,limiteZ} from '../services/informeIpt.js';
 
@@ -35,6 +35,39 @@ export function DatosSprint({analysis}){
   {tile('Tiempo de vuelo',d.vuelo,'Sin referencia publicada')}
   <div className="da-tile"><span className="da-tile-label">Pasos medidos</span><strong className="da-tile-value">{d.pasos??'—'}</strong><small>Contactos con el suelo detectados</small></div>
  </div>;
+}
+
+/**
+ * Qué se pudo medir con este video (ADR-037): nivel, variables comparadas y no comparadas con su motivo, rangos
+ * descriptivos cuando no hay comparación y los cambios de grabación que subirían el nivel.
+ */
+export function NivelAnalisis({analysis}){
+ const n=nivelAnalisis(analysis);
+ if(!n)return null;
+ return <section className={'da-level '+n.tono} aria-label="Qué se pudo medir con este video">
+  <div className="da-level-head">
+   <span className={'da-state '+n.tono}>{n.corto}</span>
+   <strong>{n.titulo}</strong>
+  </div>
+  {n.resumen&&<p className="da-level-text">{n.resumen}</p>}
+  {n.comparadas.length>0&&<p className="da-level-list"><CheckCircle2 size={16} aria-hidden="true"/><span><b>Comparado con la referencia:</b> {n.comparadas.map(c=>c.etiqueta).join(', ')}.</span></p>}
+  {n.descriptivo&&n.descriptivo.variables.length>0&&n.nivel==='descriptivo'&&<>
+   <div className="da-tiles da-level-tiles">{n.descriptivo.variables.map(v=><div className="da-tile" key={v.clave}>
+    <span className="da-tile-label">{v.etiqueta}</span>
+    <strong className="da-tile-value">{valorConUnidad(v.valor,v.unidad)}</strong>
+    {v.nota&&<small>{v.nota}</small>}
+   </div>)}</div>
+   {n.descriptivo.nota&&<p className="da-note">{n.descriptivo.nota}</p>}
+  </>}
+  {n.paraMejorar.length>0&&<div className="da-level-tips">
+   <p className="da-level-sub"><Camera size={16} aria-hidden="true"/>Para un análisis más completo en la próxima toma</p>
+   <ol>{n.paraMejorar.map(t=><li key={t}>{t}</li>)}</ol>
+  </div>}
+  {n.noComparadas.length>0&&<details className="da-var-more"><summary>Qué no se pudo medir y por qué ({n.noComparadas.length})</summary>
+   <ul className="da-level-missing">{n.noComparadas.map(c=><li key={c.variable}><b>{c.etiqueta}</b>{c.motivo?': '+c.motivo:''}</li>)}</ul>
+  </details>}
+  {n.avisos.length>0&&<p className="da-note da-level-info"><Info size={14} aria-hidden="true"/><span>{n.avisos.join(' ')}</span></p>}
+ </section>;
 }
 
 /** Controles de calidad de la toma, con lo que conviene corregir en la próxima grabación. */
@@ -210,6 +243,7 @@ export function DetalleSesion({analysis,idBase,porQue=true}){
  const [tab,setTab]=useState('variables');
  if(!analysis)return null;
  return <div className="da-detail">
+  <NivelAnalisis analysis={analysis}/>
   {porQue&&<PorQue analysis={analysis}/>}
   <div className="da-tabs" role="tablist" aria-label="Detalle técnico">
    {PESTANAS.map(([k,t])=><button key={k} type="button" role="tab" id={idBase+'-tab-'+k} aria-selected={tab===k} aria-controls={idBase+'-panel'} onClick={()=>setTab(k)}>{t}</button>)}

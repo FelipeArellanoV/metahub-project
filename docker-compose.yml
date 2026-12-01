@@ -45,7 +45,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-metahub_db}
       # Un proxy propio delante (nginx del frontend): permite leer la IP real para los límites de tasa.
       TRUST_PROXY_HOPS: 1
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:5173,http://127.0.0.1:5173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:5173,http://127.0.0.1:5173,https://localhost}
       ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-false}
       # Asistente técnico (ADR-033). Sin clave, el asistente responde 503 y el resto de la app funciona igual.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

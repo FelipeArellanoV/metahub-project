@@ -489,6 +489,22 @@ class Repository {
   }
 
   /**
+   * Cambia la contraseña de una cuenta (recuperación por enlace, ADR-039).
+   */
+  async updatePassword(userId, password) {
+    const passwordHash = await hashPassword(password);
+    if (this.isPgActive()) {
+      const r = await getPool().query('UPDATE users SET password_hash = $1 WHERE id = $2', [passwordHash, Number(userId)]);
+      return r.rowCount === 1;
+    }
+    const user = this.users.find(u => u.id === Number(userId));
+    if (!user) return false;
+    user.passwordHash = passwordHash;
+    this.saveToFile();
+    return true;
+  }
+
+  /**
    * Compara la contraseña provista en texto plano con el hash almacenado
    */
   async validatePassword(user, password) {
@@ -889,7 +905,13 @@ class Repository {
 
     if (this.isPgActive()) {
       const pool = getPool();
+      // Los videos del atleta se borran del disco junto con la ficha: la base elimina sus cargas en cascada y,
+      // sin su registro, la purga por plazo ya no encontraría los archivos (datos biométricos de menores).
+      const cargas = await pool.query('SELECT stored_name FROM athlete_video_uploads WHERE athlete_id = $1', [Number(athleteId)]);
       await pool.query('DELETE FROM athletes WHERE id = $1 AND trainer_id = $2', [Number(athleteId), Number(trainerId)]);
+      const rootDir = process.env.VIDEO_STORAGE_DIR || require('path').join(__dirname, '../../uploads');
+      const borrado = await require('../services/retencion').borrarArchivosDeCargas(rootDir, cargas.rows.map(r => r.stored_name));
+      if (borrado.errors.length) console.error('Eliminar atleta: archivos pendientes para el barrido diario', borrado.errors.length);
     } else {
       this.athletes = this.athletes.filter(a => a.id !== Number(athleteId));
       this.sessions = this.sessions.filter(s => s.athleteId !== Number(athleteId));

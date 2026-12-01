@@ -126,6 +126,54 @@ export function calidadToma(analysis) {
   };
 }
 
+/** Niveles del análisis (ADR-037), de más a menos completo. */
+export const NIVELES_ANALISIS = {
+  completo: { orden: 4, tono: 'ok', corto: 'Completo' },
+  tecnico: { orden: 3, tono: 'ok', corto: 'Técnico' },
+  basico: { orden: 2, tono: 'warn', corto: 'Básico' },
+  descriptivo: { orden: 1, tono: 'muted', corto: 'Descriptivo' },
+  no_analizable: { orden: 0, tono: 'bad', corto: 'No analizable' }
+};
+
+/**
+ * Qué se pudo medir con el video (ADR-037): nivel, lo comparado, lo que no y por qué, cómo mejorar la toma, los rangos
+ * descriptivos y los avisos del tramo y del factor de cámara lenta. Null en análisis anteriores a ADR-037.
+ */
+export function nivelAnalisis(analysis) {
+  const n = obj(analysis?.nivel_analisis);
+  if (!n || !NIVELES_ANALISIS[n.nivel]) return null;
+  const vi = obj(analysis?.video_info);
+  const tramo = obj(vi?.tramo_corredor);
+  const vf = obj(vi?.verificacion_factor);
+  const lista = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
+  const desc = obj(n.descriptivo);
+  const avisos = [];
+  if (tramo?.aplicado) {
+    avisos.push('Se analizó el tramo en que el corredor está en la imagen (' + decimalesCl(String(tramo.inicio_s)) + '–' +
+      decimalesCl(String(tramo.fin_s)) + ' s)' + (num(tramo.zoom_busqueda) ? ', buscándolo con zoom ×' + decimalesCl(String(tramo.zoom_busqueda)) : '') + '.');
+  }
+  const desc3 = num(vi?.detecciones_descartadas_otra_persona);
+  if (desc3) avisos.push(desc3 + (desc3 === 1 ? ' detección de otra persona se descartó.' : ' detecciones de otras personas se descartaron.'));
+  for (const a of Array.isArray(vf?.advertencias) ? vf.advertencias : []) if (typeof a === 'string' && a) avisos.push(decimalesCl(a));
+  return {
+    nivel: n.nivel,
+    ...NIVELES_ANALISIS[n.nivel],
+    titulo: n.titulo || NIVELES_ANALISIS[n.nivel].corto,
+    resumen: typeof n.resumen === 'string' ? decimalesCl(n.resumen) : '',
+    comparadas: lista(n.comparadas).map(c => ({ variable: c.variable, etiqueta: c.etiqueta || GLOSARIO[c.variable]?.nombre || c.variable })),
+    noComparadas: lista(n.no_comparadas).map(c => ({ variable: c.variable, etiqueta: c.etiqueta || GLOSARIO[c.variable]?.nombre || c.variable,
+      motivo: typeof c.motivo === 'string' ? decimalesCl(c.motivo) : null })),
+    paraMejorar: (Array.isArray(n.para_mejorar) ? n.para_mejorar : []).filter(t => typeof t === 'string' && t),
+    limitadoPorCalidad: n.limitado_por_calidad === true,
+    descriptivo: desc ? {
+      variables: lista(desc.variables).filter(v => num(v.valor) != null).map(v => ({ clave: v.clave, etiqueta: v.etiqueta, valor: num(v.valor), unidad: v.unidad || '', nota: typeof v.nota === 'string' ? decimalesCl(v.nota) : null })),
+      precision: desc.precision || null,
+      nota: typeof desc.nota === 'string' ? decimalesCl(desc.nota) : null
+    } : null,
+    avisos
+  };
+}
+
 /** "Por qué" del análisis: causa probable, indicación verbal y error a evitar, si el análisis los trae. */
 export function explicacion(analysis) {
   const p = obj(analysis?.prescripcion_completa);

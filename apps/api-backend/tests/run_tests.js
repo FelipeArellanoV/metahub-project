@@ -330,6 +330,23 @@ async function runTests() {
     assert.strictEqual(s.frames, undefined, 'No debe persistir los cuadros pesados');
   });
 
+  await test('Prueba 10c: El resumen guarda el nivel del análisis, el tramo del corredor y el factor verificado (ADR-036/037)', async () => {
+    const { buildAnalysisSummary } = require('../src/controllers/sessionController');
+    const raw = {
+      ...fakeCvResult(80),
+      video_info: { duration_seconds: 4.5, fps: 30, detection_rate_pct: 95, resolution: '1280x720',
+        tramo_corredor: { aplicado: true, inicio_s: 1.1, fin_s: 3.0, zoom_busqueda: 2.7 },
+        verificacion_factor: { factor_usado: 8, origen: 'metadato', advertencias: ['auto'] },
+        detecciones_descartadas_otra_persona: 3 },
+      nivel_analisis: { nivel: 'descriptivo', titulo: 'Observación descriptiva', para_mejorar: ['Acercar'] }
+    };
+    const s = buildAnalysisSummary(raw);
+    assert.strictEqual(s.nivel_analisis.nivel, 'descriptivo');
+    assert.strictEqual(s.video_info.tramo_corredor.zoom_busqueda, 2.7);
+    assert.strictEqual(s.video_info.verificacion_factor.origen, 'metadato');
+    assert.strictEqual(s.video_info.detecciones_descartadas_otra_persona, 3);
+  });
+
   await test('Prueba 11: El entrenador crea un atleta con cuenta y este puede iniciar sesión como rol atleta', async () => {
     const coach = await registerCoach();
     const res = await makeRequest(app, 'POST', '/api/athletes', bearer(coach), {

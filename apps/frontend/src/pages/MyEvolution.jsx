@@ -43,7 +43,7 @@ export default function MyEvolution(){
  {sessions.map(s=><option key={s.id} value={s.id}>{date(s.sessionDate)} · #{s.id} · {score(s.iptScore)}</option>)}</select></label>
  <p>IPT inicial: {score(first?.iptScore)} · IPT de control: {score(last?.iptScore)}</p>
  {a===b?<p>Selecciona sesiones distintas.</p>:delta===null?<p>Ambas sesiones deben tener análisis para calcular la diferencia.</p>:
- <p>Diferencia: {delta>0?'+':''}{delta.toFixed(1)} puntos. {delta>0?'Tu IPT aumentó entre estas sesiones.':delta<0?'Tu IPT disminuyó entre estas sesiones.':'Tu IPT se mantuvo.'}</p>}
+ <p>Diferencia: {delta>0?'+':''}{delta.toFixed(1).replace('.', ',')} puntos. {delta>0?'Tu IPT aumentó entre estas sesiones.':delta<0?'Tu IPT disminuyó entre estas sesiones.':'Tu IPT se mantuvo.'}</p>}
  {first&&last&&new Date(last.sessionDate)<new Date(first.sessionDate)&&<p>La sesión de control elegida es anterior a la inicial. Revisa el orden de comparación.</p>}
  </>}</motion.section>
  <motion.section variants={cardVariants} className="panel-card" style={{marginTop:20}}><h2>Mi historial longitudinal</h2>

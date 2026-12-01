@@ -303,3 +303,24 @@ CREATE TABLE IF NOT EXISTS training_plan_items (
 CREATE INDEX IF NOT EXISTS training_plans_athlete ON training_plans(athlete_id, starts_on DESC);
 CREATE INDEX IF NOT EXISTS training_plan_items_athlete ON training_plan_items(athlete_id, fecha);
 CREATE INDEX IF NOT EXISTS training_plan_items_plan ON training_plan_items(plan_id, fecha);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS password_resets_user ON password_resets(user_id);
+
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  revoked_at TIMESTAMPTZ,
+  revoke_reason VARCHAR(10) CHECK (revoke_reason IN ('rotado','cierre','todas')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS refresh_tokens_user ON refresh_tokens(user_id) WHERE revoked_at IS NULL;

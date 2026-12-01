@@ -28,6 +28,7 @@ async function list(user) {
  a.organization_name AS "organizationName",a.trainer_id AS "trainerId",u.name AS "trainerName",
  (a.trainer_id=$1) AS "canEdit",
  CASE WHEN a.trainer_id=$1 THEN 'own' ELSE 'club' END AS access,
+ (a.user_id IS NOT NULL) AS "hasAccount",
  (SELECT count(*)::int FROM sessions s WHERE s.athlete_id=a.id) AS "sessionCount",
  (SELECT s.ipt_score FROM sessions s WHERE s.athlete_id=a.id AND s.ipt_score IS NOT NULL ORDER BY s.session_date DESC,s.id DESC LIMIT 1) AS "lastIptScore",
  (SELECT max(s.session_date) FROM sessions s WHERE s.athlete_id=a.id AND s.analysis IS NOT NULL) AS "lastAnalysisAt",

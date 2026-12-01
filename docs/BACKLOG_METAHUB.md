@@ -21,6 +21,30 @@ El resto de este documento es el backlog original del 26-10-2026. Lo que cambió
 
 ---
 
+## App Android y tiempo real (ADR-040 y ADR-041, 01-12-2026)
+- [ ] Instalar el APK en un celular Android real y probar: servidor, inicio de sesión, subir video, cámara y tiempo real.
+- [ ] Respaldar `~/.metahub-android` (clave de firma) fuera del computador.
+- [ ] Compilar el APK con la dirección de producción cuando haya dominio (`compilar-apk.sh https://<dominio>`).
+- [ ] (Mejora) «Compartir con MetaHub» desde la galería y notificaciones (complementos nativos).
+- [ ] (Mejora) Versión para iPhone: requiere Mac y cuenta de Apple Developer.
+
+## Antes del lanzamiento (ADR-038, 01-12-2026)
+- [ ] Revisión legal de `/privacidad` y del consentimiento; definir `DATA_CONTROLLER_NAME`, `DATA_CONTACT_EMAIL` y `RETENTION_DAYS`.
+- [ ] Desplegar con dominio, correr `deploy/verificar-despliegue.sh` y probar una restauración del respaldo.
+- [x] Recuperar la contraseña (ADR-039). Falta probarlo una vez con el SMTP real de la institución.
+- [x] Registro de entrenadores por código de invitación (ADR-039). La institución define `CODIGO_REGISTRO`.
+- [ ] Probar en iPhone y Android reales: PWA, `.MOV`, cámara lenta y PDF.
+- [x] Respaldos cifrados (ADR-039). Falta la copia fuera del servidor (la hace la institución).
+- [ ] (Mejora) Sesión en cookies `HttpOnly` (ADR-020).
+
+## Pendientes de ADR-036 (01-12-2026)
+- [x] Si la calidad del video es «insuficiente», no se compara con la referencia (resuelto en ADR-037).
+- [ ] Juntar varias pasadas cortas del mismo atleta y sesión (ADR-037).
+- [ ] Guiar la toma en vivo en el Laboratorio: silueta del tamaño correcto, aviso de otra persona, corte automático (ADR-037).
+- [ ] Calibrar en la jornada el umbral de precisión de 80 px de pierna y el tamaño del atleta en píxeles (ADR-037).
+- [ ] En la jornada de validación, analizar cada video con y sin zoom de búsqueda y comparar los ángulos contra Kinovea.
+- [ ] Corregir `GuiaGrabacion.jsx`: con 10 m, el atleta ocupa cerca del 18 % del alto del cuadro y falla el chequeo de tamaño. Cambiar la guía a 5–7 m, o recalibrar el umbral con datos.
+
 ## 📌 Estado de Avance General
 
 - [x] **Persistencia y Modelado de Datos (Etapa 3 - Sprint 1)**

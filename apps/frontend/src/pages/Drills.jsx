@@ -35,6 +35,7 @@ import { analisisAnteriorComparable, seguimientoDeFallas, ultimaSesionConAnalisi
 import PlanEquipo from '../components/PlanEquipo.jsx';
 import { nivelDeEjercicio } from '../services/evidencia.js';
 import { AvisosCarga } from '../components/SeguimientoAtleta.jsx';
+import { useCambios } from '../services/tiempoReal.js';
 
 /** Primera oración del motivo (se muestra) y el resto (plegable). */
 const resumenMotivo = (texto = '') => {
@@ -112,6 +113,10 @@ export default function Drills() {
     }, 15000);
     return () => clearInterval(timer);
   }, [selectedAthlete]);
+  // Tiempo real (ADR-040): un análisis nuevo actualiza los ejercicios sugeridos al instante.
+  useCambios(['analisis', 'revision', 'colaboracion', 'plan'], () => {
+    api.sessions.getByAthlete(selectedAthlete).then(rows => setAthleteSessions(rows || [])).catch(() => {});
+  }, { athleteId: selectedAthlete || null, activo: Boolean(selectedAthlete) });
 
   // Un análisis solo existe si se sube un video real del atleta (ADR-018): no hay captura simulada.
   const handleGoToUpload = () => navigate('/capture');

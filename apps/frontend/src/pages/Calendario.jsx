@@ -10,6 +10,7 @@ import { api } from '../services/api.js';
 import { CATALOGO_EJERCICIOS, bandaDeEdad, dosisPara } from '../services/catalogoEjercicios.js';
 import { ultimaSesionConAnalisis } from '../services/analisisSesion.js';
 import { DIAS, contarActividades, fechaCorta, hoyLocal, lunesDe, planApi, planSugerido, planVigente, sumarDias } from '../services/planEntrenamiento.js';
+import { useCambios } from '../services/tiempoReal.js';
 
 function currentUser() {
   try { return JSON.parse(localStorage.getItem('metahub_user') || '{}'); }
@@ -46,6 +47,8 @@ function usePlan(athleteId, enabled) {
     const t = setInterval(() => { if (!document.hidden) cargar(); }, 20000);
     return () => clearInterval(t);
   }, [cargar, enabled]);
+  // Tiempo real (ADR-040): lo que el alumno marca aparece al instante en el calendario del entrenador.
+  useCambios(['plan'], () => cargar(), { athleteId: athleteId || null, activo: Boolean(enabled) });
   return { data, error, loading, cargar, setData };
 }
 

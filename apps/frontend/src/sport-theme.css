@@ -631,3 +631,19 @@ html{scrollbar-color:var(--mh-line) var(--mh-bg)}
 .mh-cal-historial li{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:var(--mh-surface);font-size:14px}
 .mh-cal-historial li span{font-size:12.5px;color:var(--mh-muted)}
 @media (prefers-reduced-motion:reduce){.mh-cal-dia{transition:none}.mh-cal-dia:active{transform:none}}
+
+/* Enlace a Privacidad y datos en el inicio de sesión y en Ajustes (01-12-2026). */
+.login-legal{margin:14px 0 0;text-align:center;font-size:13px}
+.login-legal a{display:inline-flex;align-items:center;min-height:44px;color:var(--mh-muted);text-decoration:underline}
+.mh-row-link{text-decoration:none;color:inherit}
+.login-forgot{margin:12px 0 0;text-align:center;font-size:14px}
+.login-forgot a{display:inline-flex;align-items:center;min-height:44px;color:var(--mh-accent-text);font-weight:600;text-decoration:none}
+/* Acceso del atleta en su ficha (ADR-039) */
+.acceso-atleta{display:grid;gap:8px;padding:12px 14px;border-radius:12px;background:var(--mh-surface-2)}
+.acceso-atleta h5{margin:0;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:var(--mh-text)}
+.acceso-atleta p{margin:0;font-size:12.5px;line-height:1.45;color:var(--mh-muted)}
+.acceso-enlace{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.acceso-enlace input{min-width:0;font-size:12px}
+.acceso-enlace small{grid-column:1/-1;font-size:12px;color:var(--mh-muted)}
+.acceso-atleta .secondary-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px}
+.acceso-error{color:var(--mh-bad)!important}

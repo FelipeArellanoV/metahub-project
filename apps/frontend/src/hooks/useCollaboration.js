@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadCollaboration, saveCollaboration } from '../services/collaboration.js';
+import { useCambios } from '../services/tiempoReal.js';
 
 // Sondeo de snapshots completos: sin cola offline ni falsa confirmación de guardado.
 export default function useCollaboration(athleteId, enabled = true) {
@@ -38,6 +39,8 @@ export default function useCollaboration(athleteId, enabled = true) {
       if (current === generation.current && sequence === lastRequest.current) setLoading(false);
     }
   }, [athleteId, enabled]);
+  // Tiempo real (ADR-040): mensajes, citas y ejercicios del otro aparecen al instante.
+  useCambios(['colaboracion', 'plan', 'revision'], () => { refresh(); }, { athleteId: athleteId || null, activo: Boolean(enabled) });
 
   useEffect(() => {
     generation.current += 1;

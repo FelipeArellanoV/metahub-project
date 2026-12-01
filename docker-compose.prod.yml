@@ -77,7 +77,8 @@ services:
       PORT: 3000
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET (openssl rand -hex 32)}
       DATABASE_URL: postgres://${POSTGRES_USER:?Defina POSTGRES_USER}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:?Defina POSTGRES_DB}
-      CORS_ORIGINS: https://${DOMAIN:?Defina DOMAIN (ej. metahub.ejemplo.cl)}
+      # https://localhost: origen de la app Android (Capacitor), que llama a esta API desde el celular (ADR-041).
+      CORS_ORIGINS: https://${DOMAIN:?Defina DOMAIN (ej. metahub.ejemplo.cl)},https://localhost
       # Caddy -> nginx -> API: dos proxies propios delante.
       TRUST_PROXY_HOPS: 2
       CV_SERVICE_URL: http://cv-service:8000
@@ -87,6 +88,15 @@ services:
       VIDEO_QUEUE_CONCURRENCY: ${VIDEO_QUEUE_CONCURRENCY:-1}
       ALLOW_DEMO_SEED: "false"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Página de privacidad: responsable de los datos y contacto (los define la institución).
+      DATA_CONTROLLER_NAME: ${DATA_CONTROLLER_NAME:?Defina DATA_CONTROLLER_NAME (institución responsable de los datos)}
+      DATA_CONTACT_EMAIL: ${DATA_CONTACT_EMAIL:?Defina DATA_CONTACT_EMAIL (correo para consultas de privacidad)}
+      # Acceso a la cuenta (ADR-039). La API se niega a arrancar si el registro es por código y falta un código largo.
+      REGISTRO_ENTRENADORES: ${REGISTRO_ENTRENADORES:-codigo}
+      CODIGO_REGISTRO: ${CODIGO_REGISTRO:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      APP_URL: https://${DOMAIN:?Defina DOMAIN}
     volumes:
       - athlete_videos:/app/uploads
     healthcheck:
@@ -162,7 +172,9 @@ services:
 
   # ------------------------------------------------------------------ respaldo diario
   backup:
-    image: timescale/timescaledb:2.28.3-pg15
+    # La imagen de la base más OpenSSL, para cifrar los respaldos con BACKUP_PASSPHRASE (ADR-039).
+    build:
+      context: ./deploy/backup
     <<: [*restart, *logging]
     depends_on:
       db:
@@ -175,13 +187,15 @@ services:
       BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:?Defina BACKUP_HOUR_UTC (hora UTC del respaldo diario, 0-23)}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:?Defina BACKUP_KEEP_DAYS (días que se conservan los respaldos)}
       BACKUP_PING_URL: ${BACKUP_PING_URL:-}
+      # Recomendado: cifra cada respaldo (AES-256). Guarde la frase fuera del servidor: sin ella no se puede restaurar.
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
     volumes:
       - ./deploy/backup/backup.sh:/usr/local/bin/metahub-backup.sh:ro
       - ${BACKUP_DIR:?Defina BACKUP_DIR (carpeta del servidor para los respaldos)}:/backups
     entrypoint: ["sh", "/usr/local/bin/metahub-backup.sh"]
     healthcheck:
       # Sano si existe un respaldo de menos de 26 horas.
-      test: ["CMD-SHELL", "find /backups -name 'metahub-*.dump' -mmin -1560 | grep -q ."]
+      test: ["CMD-SHELL", "find /backups -name 'metahub-*.dump*' ! -name '*.partial' -mmin -1560 | grep -q ."]
       interval: 5m
       timeout: 10s
       start_period: 10m

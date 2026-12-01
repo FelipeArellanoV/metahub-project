@@ -1,17 +1,10 @@
 // Subida de video con progreso real (XMLHttpRequest informa los bytes enviados; fetch no).
 
-const BASE = import.meta.env?.VITE_API_BASE || '';
-
-function token() {
-  try { return localStorage.getItem('metahub_token') || ''; } catch { return ''; }
-}
+import { servidor, tokenVigente, borrarSesionLocal } from './conexion.js';
 
 function expireSession() {
-  try {
-    localStorage.removeItem('metahub_token');
-    localStorage.removeItem('metahub_user');
-  } catch { /* almacenamiento no disponible */ }
-  location.assign('/#/login');
+  try { borrarSesionLocal(); } catch { /* almacenamiento no disponible */ }
+  location.hash = '#/login';
 }
 
 /**
@@ -23,11 +16,13 @@ function expireSession() {
  * @param {AbortSignal} [p.signal]
  * @returns {Promise<object>} respuesta JSON de la API
  */
-export function uploadVideo({ query, file, onProgress, signal }) {
+export async function uploadVideo({ query, file, onProgress, signal }) {
+  // Acceso renovado antes de empezar: una subida larga no debe fallar por una sesión a punto de vencer (ADR-040).
+  const acceso = (await tokenVigente()) || '';
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', BASE + '/api/capture/videos?' + query);
-    xhr.setRequestHeader('Authorization', 'Bearer ' + token());
+    xhr.open('POST', servidor() + '/api/capture/videos?' + query);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + acceso);
     xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
     xhr.responseType = 'json';
     xhr.upload.onprogress = event => {

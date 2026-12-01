@@ -78,7 +78,9 @@ async function handle(req,res){
     [crypto.randomUUID(),session.athlete_id,req.user.id,isTask?'task.create':'session.review',isTask?result.task.id:String(sessionId)]);
    await client.query('INSERT INTO collaboration_receipts(actor_id,request_id,athlete_id,fingerprint,result) VALUES($1,$2,$3,$4,$5)',
     [req.user.id,body.requestId,session.athlete_id,fingerprint,JSON.stringify(result)]);
-   await client.query('COMMIT');return res.status(isTask?201:200).json(result);
+   await client.query('COMMIT');
+   require('../services/tiempoReal').publicar(isTask?'colaboracion':'revision',{athleteId:session.athlete_id,sessionId});
+   return res.status(isTask?201:200).json(result);
   }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
  }catch(error){
   return res.status(error.statusCode||500).json({error:error.statusCode?error.message:'No se pudo completar la revisión. Comprueba la migración 006 y la conexión.'});

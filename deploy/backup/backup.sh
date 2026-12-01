@@ -3,6 +3,8 @@
 #
 # Variables (docker-compose.prod.yml): PGHOST, PGUSER, PGPASSWORD, PGDATABASE,
 # BACKUP_HOUR_UTC (0-23) y BACKUP_KEEP_DAYS (días que se conservan).
+# Opcional: BACKUP_PASSPHRASE. Si está definida, cada respaldo se cifra con AES-256 (openssl enc, clave derivada con
+# PBKDF2) y queda como metahub-*.dump.enc; sin la frase no se puede restaurar, así que guárdela fuera del servidor.
 # Opcional: BACKUP_PING_URL, una URL de monitoreo (p. ej. healthchecks.io) que se llama tras cada
 # respaldo correcto y con /fail si falla. Si deja de recibir avisos, el servicio de monitoreo alerta.
 # Hace un respaldo al arrancar si no hay uno de las últimas 24 h, y luego uno al día.
@@ -31,7 +33,16 @@ backup() {
   if pg_dump --format=custom --compress=6 --no-owner --file="$target.partial"; then
     # Verificación: el archivo debe poder listarse con pg_restore.
     if pg_restore --list "$target.partial" >/dev/null; then
-      mv "$target.partial" "$target"
+      if [ -n "${BACKUP_PASSPHRASE:-}" ]; then
+        # Cifrado (ADR-039): se verifica que el cifrado se pueda descifrar y listar antes de dar el respaldo por bueno.
+        if openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in "$target.partial" -out "$target.enc.partial"            && openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in "$target.enc.partial" 2>/dev/null | pg_restore --list >/dev/null; then
+          rm -f "$target.partial"; mv "$target.enc.partial" "$target.enc"; target="$target.enc"
+        else
+          echo "[respaldo] ERROR: no se pudo cifrar el respaldo"; rm -f "$target.partial" "$target.enc.partial"; ping /fail; return 1
+        fi
+      else
+        mv "$target.partial" "$target"
+      fi
       echo "[respaldo] listo: $target ($(du -h "$target" | cut -f1))"
       ping ""
     else
@@ -41,7 +52,7 @@ backup() {
     echo "[respaldo] ERROR: pg_dump falló"; rm -f "$target.partial"; ping /fail; return 1
   fi
   # Retención: elimina respaldos más antiguos que BACKUP_KEEP_DAYS.
-  find "$DIR" -name 'metahub-*.dump' -mtime +"$BACKUP_KEEP_DAYS" -print -delete | sed 's/^/[respaldo] eliminado por antigüedad: /'
+  find "$DIR" \( -name 'metahub-*.dump' -o -name 'metahub-*.dump.enc' \) -mtime +"$BACKUP_KEEP_DAYS" -print -delete | sed 's/^/[respaldo] eliminado por antigüedad: /'
 }
 
 seconds_until_next_run() {
@@ -55,7 +66,7 @@ seconds_until_next_run() {
 # docker stop envía TERM: salir de inmediato en vez de esperar a que termine el sleep.
 trap 'echo "[respaldo] detenido"; exit 0' TERM INT
 
-if ! find "$DIR" -name 'metahub-*.dump' -mmin -1440 | grep -q .; then
+if ! find "$DIR" \( -name 'metahub-*.dump' -o -name 'metahub-*.dump.enc' \) -mmin -1440 | grep -q .; then
   backup || true
 fi
 

@@ -1292,10 +1292,10 @@ export default function LiveCapture() {
                       }}>
                         <div style={{ textAlign: 'center', minWidth: '90px' }}>
                           <span style={{ fontSize: '36px', fontWeight: '900', color: realAnalysisData.ipt_evaluation.color || '#FF5A1F', fontFamily: 'monospace', lineHeight: 1 }}>
-                            {Number.isFinite(realAnalysisData.ipt_evaluation.ipt_score) ? realAnalysisData.ipt_evaluation.ipt_score.toFixed(1) : "—"}
+                            {Number.isFinite(realAnalysisData.ipt_evaluation.ipt_score) ? realAnalysisData.ipt_evaluation.ipt_score.toFixed(1).replace('.', ',') : "—"}
                             {Array.isArray(realAnalysisData.ipt_evaluation.ic95) && (
                               <small style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#A1A8B3' }}>
-                                IC 95 %: {realAnalysisData.ipt_evaluation.ic95[0]}–{realAnalysisData.ipt_evaluation.ic95[1]}
+                                IC 95 %: {String(realAnalysisData.ipt_evaluation.ic95[0]).replace('.', ',')}–{String(realAnalysisData.ipt_evaluation.ic95[1]).replace('.', ',')}
                               </small>
                             )}
                           </span>

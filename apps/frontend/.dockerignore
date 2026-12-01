@@ -4,3 +4,7 @@ legacy
 .env
 .env.*
 npm-debug.log
+# App Android (ADR-041): el proyecto nativo y la imagen de compilación no entran a la imagen web;
+# el APK ya compilado sí (public/descargas).
+android
+android-build

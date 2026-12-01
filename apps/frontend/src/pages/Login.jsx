@@ -1,8 +1,9 @@
-import { Activity, ArrowRight, Lock, Mail, User } from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Activity, ArrowRight, KeyRound, Lock, Mail, User } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { EASE_OUT, cardVariants, motion, staggerVariants } from '../components/Motion.jsx';
+import { esAppNativa, guardarSesion, servidor } from '../services/conexion.js';
 
 export default function Login({ onLoginSuccess }) {
   const [isRegister, setIsRegister] = useState(false);
@@ -13,6 +14,15 @@ export default function Login({ onLoginSuccess }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [codigoInvitacion, setCodigoInvitacion] = useState('');
+  // Política de acceso de la instalación (ADR-039): registro abierto, con código o cerrado.
+  const [acceso, setAcceso] = useState({ registro: 'abierto', recuperacionPorCorreo: false });
+  useEffect(() => {
+    let vivo = true;
+    fetch((import.meta.env.VITE_API_BASE || '') + '/api/auth/config').then(r => (r.ok ? r.json() : null))
+      .then(d => { if (vivo && d) setAcceso(d); }).catch(() => {});
+    return () => { vivo = false; };
+  }, []);
   const [isDemoMode, setIsDemoMode] = useState(
     // Solo en desarrollo: requiere VITE_ENABLE_DEMO=true al compilar (ADR-018). En producción no existe.
     import.meta.env.VITE_ENABLE_DEMO === 'true' &&
@@ -50,7 +60,7 @@ export default function Login({ onLoginSuccess }) {
     const API_BASE = import.meta.env.VITE_API_BASE || '';
     const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
     const body = isRegister 
-      ? { name: name.trim(), email: email.trim(), password, role: 'entrenador', organizationName: organizationName.trim() } 
+      ? { name: name.trim(), email: email.trim(), password, role: 'entrenador', organizationName: organizationName.trim(), codigoInvitacion: codigoInvitacion.trim() } 
       : { email: email.trim(), password };
 
     try {
@@ -79,8 +89,8 @@ export default function Login({ onLoginSuccess }) {
       const userRole = data.user?.role || 'entrenador';
       const finalUser = { ...data.user, role: userRole };
 
-      localStorage.setItem('metahub_token', data.token);
-      localStorage.setItem('metahub_user', JSON.stringify(finalUser));
+      // Acceso de 15 min y token de renovación (ADR-040): la sesión se renueva sola mientras se use la app.
+      guardarSesion({ token: data.token, refreshToken: data.refreshToken, user: finalUser });
 
       if (onLoginSuccess) onLoginSuccess(finalUser, data.token);
       navigate(finalUser.role === 'atleta' ? '/portal' : '/');
@@ -163,6 +173,17 @@ export default function Login({ onLoginSuccess }) {
             {isRegister && (
               <motion.div key="campos-registro" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ duration: 0.26, ease: EASE_OUT }}>
+                {acceso.registro === 'codigo' && (
+                  <div className="form-group">
+                    <label htmlFor="codigo-invitacion">Código de invitación</label>
+                    <div className="input-wrapper">
+                      <KeyRound size={18} />
+                      <input id="codigo-invitacion" type="text" autoComplete="off" required maxLength={80}
+                        placeholder="Te lo entrega la institución" value={codigoInvitacion}
+                        onChange={e => setCodigoInvitacion(e.target.value)} />
+                    </div>
+                  </div>
+                )}
                 <label className="form-field">
                   <span>Club o establecimiento *</span>
                   <input required maxLength={160} value={organizationName} onChange={e=>setOrganizationName(e.target.value)}
@@ -174,7 +195,7 @@ export default function Login({ onLoginSuccess }) {
                     <User size={18} />
                     <input
                       type="text"
-                      placeholder="Felipe Arellano"
+                      placeholder="Nombre y apellido"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       required
@@ -191,7 +212,7 @@ export default function Login({ onLoginSuccess }) {
               <Mail size={18} />
               <input
                 type="email"
-                placeholder="entrenador@uct.cl"
+                placeholder="tu@correo.cl"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -219,16 +240,34 @@ export default function Login({ onLoginSuccess }) {
           </button>
         </motion.form>
 
-        <motion.div className="toggle-auth" variants={cardVariants}>
-          <span>{isRegister ? '¿Ya tienes cuenta?' : '¿No tienes cuenta de entrenador?'}</span>
-          <button
-            type="button"
-            className="text-link-button"
-            onClick={() => { setIsRegister(!isRegister); setError(''); }}
-          >
-            {isRegister ? ' Iniciar Sesión' : ' Registrarse'}
-          </button>
-        </motion.div>
+        {!isRegister && (
+          <motion.p className="login-forgot" variants={cardVariants}>
+            <Link to="/recuperar">¿Olvidaste tu contraseña?</Link>
+          </motion.p>
+        )}
+
+        {acceso.registro === 'cerrado' && !isRegister ? (
+          <motion.p className="toggle-auth" variants={cardVariants}>
+            <span>Las cuentas de entrenador las crea la institución. Los atletas reciben su acceso de su entrenador.</span>
+          </motion.p>
+        ) : (
+          <motion.div className="toggle-auth" variants={cardVariants}>
+            <span>{isRegister ? '¿Ya tienes cuenta?' : '¿No tienes cuenta de entrenador?'}</span>
+            <button
+              type="button"
+              className="text-link-button"
+              onClick={() => { setIsRegister(!isRegister); setError(''); }}
+            >
+              {isRegister ? ' Iniciar Sesión' : ' Registrarse'}
+            </button>
+          </motion.div>
+        )}
+        <motion.p className="login-legal" variants={cardVariants}>
+          <Link to="/privacidad">Privacidad y datos</Link>
+          {esAppNativa()
+            ? <> · <Link to="/servidor">Servidor: {servidor().replace(/^https?:\/\//, '')}</Link></>
+            : <> · <Link to="/app-android">App para Android</Link></>}
+        </motion.p>
       </motion.div>
     </div>
   );
