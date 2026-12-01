@@ -2,6 +2,12 @@
 
 /* ---------- Evolución ---------- */
 .metrica-evolucion{margin:20px 0;min-width:0}.metrica-selector{max-width:360px}.metrica-grafico svg{display:block;width:100%;height:auto;max-height:260px}.metrica-detalle{margin-top:8px;color:var(--mh-text-2);font-size:13px}.metrica-detalle summary{cursor:pointer;font-weight:600}.metrica-tabla{overflow-x:auto}.metrica-tabla table{width:100%;border-collapse:collapse;margin-top:10px;text-align:left}.metrica-tabla th,.metrica-tabla td{padding:8px;border-bottom:1px solid var(--mh-line)}
+.metrica-evolucion .ipt-panel-head{flex-wrap:wrap}
+.metrica-comparacion{margin-top:20px}
+.metrica-comparacion h3{margin:0 0 12px}
+.metrica-comparacion-selectores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px}
+.metrica-comparacion-selectores select{width:100%;min-width:0}
+.metrica-comparacion th,.metrica-comparacion td{min-width:6rem}
 .progreso-resumen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
 .progreso-resumen>div{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:18px;border:1px solid var(--mh-card-line);border-radius:18px;background:var(--mh-surface)}
 .progreso-resumen svg{grid-column:2;grid-row:1/3;width:23px;height:23px;color:var(--mh-accent-text)}
