@@ -308,7 +308,9 @@ async function dispatch(req, res) {
           res.statusCode = 405;
           return res.json({ error: 'Método HTTP no permitido.' });
         }
-        const limited = limits.asistente.hit('usuario:' + req.user.id);
+        // El límite protege el costo de las consultas a Claude; las preguntas frecuentes (reglas, ADR-042) no cuestan.
+        const frecuente = req.body && typeof req.body.frecuente === 'string';
+        const limited = frecuente ? { allowed: true } : limits.asistente.hit('usuario:' + req.user.id);
         if (!limited.allowed) return reject(res, limited, 'Has alcanzado el máximo de consultas al asistente por hora.');
         try {
           return res.json(await require('./services/asistente').responder(req.user, asistenteMatch[1], req.body));

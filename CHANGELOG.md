@@ -2,6 +2,19 @@
 
 Reconstruido el 2026-10-30 a partir del historial de git (rama `main`). Los mensajes originales se conservan entre paréntesis.
 
+## [Sin publicar] 2026-12-01: interfaz ordenada por secciones (ADR-043)
+### Cambiado
+- **Revisiones:** cada sesión es una fila que se abre, con pestañas Revisión, Análisis, Evidencia y Ejercicios.
+- **Inicio:** dividido en «Tu equipo hoy» y «Atleta», con el resto plegado.
+- **Portal:** dividido en «Hoy», «Tu técnica» y «Tu progreso», con lo largo plegado.
+- Las pantallas son entre 36 % y 64 % más cortas, sin quitar funciones. APK 1.0.2.
+
+## [Sin publicar] 2026-12-01: preguntas frecuentes con respaldo verificado (ADR-042)
+### Agregado
+- **11 preguntas frecuentes en el asistente técnico, sin IA ni costo.** Cada párrafo dice si es un dato del análisis, evidencia (con nivel y referencias con DOI) o un criterio de MetaHub sin estudio.
+- **Validación bibliográfica contra Crossref** (`analysis/validar_bibliografia.py`): las 20 referencias coinciden, y se agregaron los DOI de 6.
+- `cv-service/exportar_evidencia.py` genera la base para la API, y una prueba detecta si deja de estar sincronizada.
+
 ## [Sin publicar] 2026-12-01: app Android sin Play Store (ADR-041)
 ### Agregado
 - **APK de MetaHub** con Capacitor 9, compilado y firmado en Docker con `apps/frontend/scripts/compilar-apk.sh`.

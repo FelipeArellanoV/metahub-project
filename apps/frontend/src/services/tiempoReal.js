@@ -4,6 +4,9 @@
 // creciente; mientras tanto las pantallas siguen actualizándose solas cada 15-20 s, como antes.
 import { useEffect, useRef } from 'react';
 
+const SILENCIO_INICIAL_MS = 10000;     // el aviso de conexión llega al instante
+const SILENCIO_MAX_MS = 60000;         // dos latidos perdidos
+const REINTENTO_SIN_DATOS_MS = 120000;
 const oyentes = new Set();
 let control = null;
 let espera = 2000;
@@ -43,33 +46,42 @@ export function procesarBloques(texto, alEvento) {
 async function abrir() {
   if (control || !oyentes.size) return;
   if (!localStorage.getItem('metahub_token')) { cambiarEstado('desconectado'); return; }
-  control = new AbortController();
+  const propio = new AbortController();
+  control = propio;
   cambiarEstado('conectando');
+  // Vigilancia: el servidor envía un aviso al conectar y un latido cada 25 s. Si un intermediario retiene la conexión
+  // (p. ej. un túnel temporal de Cloudflare, prueba del 2026-12-01), no llega nada: se corta y se reintenta más tarde,
+  // y las pantallas siguen con su actualización periódica.
+  let silencio = null, porSilencio = false;
+  const vigilar = ms => { clearTimeout(silencio); silencio = setTimeout(() => { porSilencio = true; propio.abort(); }, ms); };
   try {
     const r = await fetch('/api/eventos', {
       headers: { Authorization: 'Bearer ' + localStorage.getItem('metahub_token'), Accept: 'text/event-stream' },
-      signal: control.signal, cache: 'no-store'
+      signal: propio.signal, cache: 'no-store'
     });
     if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
-    cambiarEstado('en_vivo');
-    espera = 2000;
+    vigilar(SILENCIO_INICIAL_MS);
     const lector = r.body.getReader();
     const deco = new TextDecoder();
     let pendiente = '';
     for (;;) {
       const { value, done } = await lector.read();
       if (done) break;
+      if (estado !== 'en_vivo') { cambiarEstado('en_vivo'); espera = 2000; }
+      vigilar(SILENCIO_MAX_MS);
       pendiente = procesarBloques(pendiente + deco.decode(value, { stream: true }), repartir);
     }
   } catch (e) {
-    if (e?.name === 'AbortError') return;
-    espera = Math.min(espera * 2, 30000);
+    if (e?.name === 'AbortError' && !porSilencio) return;   // cierre pedido por la app
+    espera = porSilencio ? REINTENTO_SIN_DATOS_MS : Math.min(espera * 2, 30000);
+    if (porSilencio) cambiarEstado('sin_tiempo_real');
   } finally {
-    control = null;
+    clearTimeout(silencio);
+    if (control === propio) control = null;
   }
   // El servidor cierra la conexión al vencer el acceso (15 min): se reabre con el renovado.
   if (oyentes.size) {
-    cambiarEstado('conectando');
+    if (estado !== 'sin_tiempo_real') cambiarEstado('conectando');
     clearTimeout(reintento);
     reintento = setTimeout(abrir, espera);
   } else cambiarEstado('desconectado');

@@ -178,6 +178,13 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(pregunta ? { pregunta } : {})
       });
+    },
+    /** Pregunta frecuente (ADR-042): respuesta por reglas con respaldo bibliográfico verificado, sin costo. */
+    async asistenteFrecuente(sessionId, frecuente) {
+      return request(`${API_BASE}/api/sessions/${sessionId}/asistente`, {
+        method: 'POST',
+        body: JSON.stringify({ frecuente })
+      });
     }
   },
 

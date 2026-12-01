@@ -1,6 +1,6 @@
 // Respaldo bibliográfico y asistente técnico (ADR-033).
-import {useState} from 'react';
-import {BookOpen,Sparkles,ShieldCheck,AlertTriangle} from 'lucide-react';
+import {useEffect,useState} from 'react';
+import {BookOpen,Sparkles,ShieldCheck,AlertTriangle,Database,Scale} from 'lucide-react';
 import {respaldoDe,bibliografiaDe,citaCorta} from '../services/evidencia.js';
 import api from '../services/api.js';
 
@@ -31,10 +31,51 @@ export function RespaldoEvidencia({analysis}){
  </section>;
 }
 
+// Preguntas frecuentes (ADR-042): mismas claves que api-backend/src/services/preguntasFrecuentes.js.
+export const PREGUNTAS_FRECUENTES = [
+ ['prioridad','¿Qué corrijo primero y por qué?'],['importa','¿Estas fallas importan para el rendimiento?'],
+ ['ejercicios','¿Los ejercicios propuestos funcionan?'],['velocidad','¿Qué entrenamiento mejora más la velocidad?'],
+ ['indicaciones','¿Cómo le doy las indicaciones al atleta?'],['escolar','¿Sirve la referencia para un escolar?'],
+ ['asimetria','¿Debo corregir la diferencia entre piernas?'],['lesion','¿Hay riesgo de lesión?'],
+ ['medicion','¿Por qué no se pudo medir todo?'],['confianza','¿Cuánto confío en este resultado?'],
+ ['repetir','¿Cuándo grabo el próximo video?']
+];
+const ORIGEN={
+ analisis:{icono:Database,etiqueta:'Dato de este análisis',tono:'muted'},
+ criterio:{icono:Scale,etiqueta:'Criterio de MetaHub (sin estudio)',tono:'warn'}
+};
+const TONO_NIVEL={A:'ok',B:'ok',C:'warn',D:'warn',en_contra:'bad'};
+
+/** Respuesta a una pregunta frecuente: cada párrafo con su origen y la evidencia con nivel y referencias con DOI. */
+function RespuestaFrecuente({r}){
+ const numero=new Map(r.referencias.map((x,i)=>[x.id,i+1]));
+ return <div className="ev-respuesta ev-frecuente" role="status">
+  <p><strong>{r.pregunta}</strong></p>
+  {r.parrafos.map((p,i)=>{
+   const o=ORIGEN[p.origen];const Icono=o?.icono;
+   return <div key={i} className={'ev-parrafo '+p.origen}>
+    <span className={'mh-chip '+(o?o.tono:TONO_NIVEL[p.nivel]||'muted')}>{Icono&&<Icono size={12} aria-hidden="true"/>}{o?o.etiqueta:p.nivel_texto}</span>
+    <p>{p.texto}{p.citas?.length>0&&<sup className="ev-ref">[{p.citas.map(c=>numero.get(c)).join(', ')}]</sup>}</p>
+   </div>;})}
+  {r.referencias.length>0&&<details open><summary>Referencias ({r.referencias.length})</summary>
+   <ol className="ev-citas">{r.referencias.map(c=><li key={c.id}>{c.cita}{c.doi&&<> <a href={'https://doi.org/'+c.doi} target="_blank" rel="noreferrer">doi:{c.doi}</a></>}</li>)}</ol>
+  </details>}
+  <p className="ev-verificacion"><ShieldCheck size={14} aria-hidden="true"/> Respuesta armada por reglas, sin IA, solo con este análisis y la base de evidencia {r.version_evidencia}. {r.validacion_bibliografica}{r.descartados?` Se descartaron ${r.descartados} afirmaciones sin respaldo.`:''}</p>
+ </div>;
+}
+
 /** Asistente técnico: explica el análisis y responde preguntas, citando solo la base de evidencia. */
 export function AsistenteTecnico({sessionId,analysis}){
  const [pregunta,setPregunta]=useState('');
  const [estado,setEstado]=useState({cargando:false,error:'',r:null});
+ const [frecuente,setFrecuente]=useState({cargando:null,error:'',r:null});
+ const [conIA,setConIA]=useState(false);
+ useEffect(()=>{let vivo=true;fetch('/api/privacidad').then(r=>r.ok?r.json():null).then(d=>{if(vivo)setConIA(Boolean(d?.asistenteIA));}).catch(()=>{});return()=>{vivo=false;};},[]);
+ async function preguntarFrecuente(id){
+  setFrecuente({cargando:id,error:'',r:null});
+  try{setFrecuente({cargando:null,error:'',r:await api.sessions.asistenteFrecuente(sessionId,id)});}
+  catch(e){setFrecuente({cargando:null,error:e.message,r:null});}
+ }
  const biblio=bibliografiaDe(analysis);
  if(!analysis?.recomendaciones)return null;
  async function consultar(conPregunta){
@@ -48,15 +89,21 @@ export function AsistenteTecnico({sessionId,analysis}){
  const r=estado.r;
  return <section className="ev-asistente" aria-label="Asistente técnico">
   <h3><Sparkles size={16} aria-hidden="true"/> Asistente técnico</h3>
-  <p className="ev-nota">Explica este análisis usando solo la base de evidencia de MetaHub. Es una propuesta: tú decides qué asignar. Las preguntas libres usan Claude y requieren que el servidor tenga la clave de la API.</p>
-  <div className="ev-acciones">
-   <button type="button" className="secondary-button" disabled={estado.cargando} onClick={()=>consultar(false)}>Explicar fallas y plan</button>
+  <p className="ev-nota">Responde sobre este análisis usando solo la base de evidencia de MetaHub: 20 referencias verificadas en Crossref, cada una con su DOI. Es una propuesta: tú decides qué asignar.</p>
+  <div className="ev-frecuentes" role="group" aria-label="Preguntas frecuentes">
+   {PREGUNTAS_FRECUENTES.map(([id,t])=><button key={id} type="button" className={'ev-chip'+(frecuente.r&&frecuente.r.pregunta===t?' activo':'')}
+    aria-pressed={Boolean(frecuente.r&&frecuente.r.pregunta===t)} disabled={Boolean(frecuente.cargando)} onClick={()=>preguntarFrecuente(id)}>{frecuente.cargando===id?'Buscando…':t}</button>)}
   </div>
-  <form onSubmit={e=>{e.preventDefault();if(pregunta.trim())consultar(true);}}>
-   <label className="form-field"><span>Pregunta sobre este análisis (sin nombres ni datos personales)</span>
+  {frecuente.error&&<p role="alert" className="da-empty">{frecuente.error}</p>}
+  {frecuente.r&&<RespuestaFrecuente r={frecuente.r}/>}
+  <div className="ev-acciones">
+   <button type="button" className="secondary-button" disabled={estado.cargando} onClick={()=>consultar(false)}>Explicar todas las fallas y el plan</button>
+  </div>
+  {conIA&&<form onSubmit={e=>{e.preventDefault();if(pregunta.trim())consultar(true);}}>
+   <label className="form-field"><span>Otra pregunta, redactada con Claude (sin nombres ni datos personales)</span>
     <textarea maxLength={500} value={pregunta} onChange={e=>setPregunta(e.target.value)} disabled={estado.cargando}/></label>
    <button className="secondary-button" disabled={estado.cargando||!pregunta.trim()}>Preguntar</button>
-  </form>
+  </form>}
   {estado.cargando&&<p role="status" className="mh-empty-line">Consultando al asistente…</p>}
   {estado.error&&<p role="alert" className="da-empty">{estado.error}</p>}
   {r&&<div className="ev-respuesta" role="status">

@@ -306,3 +306,13 @@
 .da-level-missing{margin:6px 0 0;padding-left:18px;display:grid;gap:4px;font-size:12.5px;line-height:1.45}
 .da-level-info{display:flex;gap:6px;align-items:flex-start;margin:0}
 .da-level-info svg{flex:none;margin-top:2px}
+/* Preguntas frecuentes del asistente (ADR-042) */
+.ev-frecuentes{display:flex;flex-wrap:wrap;gap:6px}
+.ev-chip{min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid var(--mh-line);background:var(--mh-surface);color:var(--mh-text);font-size:12.5px;font-weight:600;text-align:left;cursor:pointer}
+.ev-chip.activo{border-color:var(--mh-accent);color:var(--mh-accent-text)}
+.ev-chip:disabled{opacity:.6;cursor:wait}
+.ev-frecuente{padding:12px;border-radius:12px;background:var(--mh-surface)}
+.ev-parrafo{display:grid;gap:4px}
+.ev-parrafo p{margin:0}
+.ev-parrafo .mh-chip{justify-self:start;display:inline-flex;align-items:center;gap:4px;font-size:11px}
+.ev-parrafo .mh-chip{white-space:normal;text-align:left}

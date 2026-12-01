@@ -185,11 +185,27 @@ export default function AthletePortal() {
       />
 
       <div className="mh-portal">
+        {/* Portal ordenado (UX 01-12): lo de hoy primero, luego la técnica y el progreso; lo largo, plegado. */}
+        <h2 id="portal-hoy" className="mh-portal-titulo">Hoy</h2>
         <motion.section variants={cardVariants} className="mh-block mh-block-plan" aria-labelledby="mh-semana">
           <div className="mh-block-head"><h2 id="mh-semana" className="mh-block-title">Tu semana</h2></div>
           <SemanaPlan />
         </motion.section>
 
+        <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-hoy">
+          <div className="mh-block-head"><h2 id="mh-hoy" className="mh-block-title">Tu entrenamiento</h2></div>
+          <EntrenamientoHoy sugeridos={ejercicios} banda={banda} />
+        </motion.section>
+
+        {sessions[0] && (
+          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-carga">
+            <div className="mh-block-head"><h2 id="mh-carga" className="mh-block-title">¿Cómo te fue en tu última sesión?</h2></div>
+            <RegistroCarga key={sessions[0].id} sessionId={sessions[0].id} carga={sessions[0].carga} editable titulo={'Sesión del ' + fecha(sessions[0].sessionDate)}
+              onSaved={carga => setPortalData(d => d && { ...d, sessions: d.sessions.map(x => x.id === sessions[0].id ? { ...x, carga } : x) })} />
+          </motion.section>
+        )}
+
+        <h2 id="portal-tecnica" className="mh-portal-titulo">Tu técnica</h2>
         <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-tecnica">
           <div className="mh-block-head"><h2 id="mh-tecnica" className="mh-block-title">Tu técnica en el último video</h2></div>
           {latestAnalysis && evaluable(latestAnalysis) && zonasCuerpo(latestAnalysis)
@@ -199,18 +215,13 @@ export default function AthletePortal() {
                 || 'Tu último video no permitió medir tu técnica. Revisa la guía de grabación y vuelve a intentarlo.')}</p>}
         </motion.section>
 
-        <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-hoy">
-          <div className="mh-block-head"><h2 id="mh-hoy" className="mh-block-title">Tu entrenamiento</h2></div>
-          <EntrenamientoHoy sugeridos={ejercicios} banda={banda} />
-        </motion.section>
-
         <motion.section variants={cardVariants} className="mh-gauge-card" aria-label="Tu índice de técnica">
           {latestIpt != null ? <>
             <svg viewBox="0 0 200 112" className="mh-gauge" role="img" aria-label={`IPT ${latestIpt} de 100`}>
               <path d="M16 104a84 84 0 0 1 168 0" className="mh-gauge-track" />
               <path d={arc} className="mh-gauge-value" />
             </svg>
-            <span className="mh-gauge-score">{latestIpt}</span>
+            <span className="mh-gauge-score">{String(latestIpt).replace(".", ",")}</span>
             <span className="mh-gauge-label">
               Índice de técnica (IPT)
               {deltaIpt != null && <> · <b className={deltaIpt >= 0 ? 'is-up' : 'is-down'}>{deltaIpt > 0 ? '+' : ''}{deltaIpt}</b> desde tu análisis anterior</>}
@@ -233,6 +244,9 @@ export default function AthletePortal() {
           {progress?.label && <li><Flame size={16} aria-hidden="true" />{progress.label} · {progress.xp || 0} XP</li>}
         </motion.ul>
 
+        <details className="mh-home-mas">
+          <summary><span>Más sobre tu técnica</span><small>Ritmo, qué explica tu IPT y plan sugerido</small></summary>
+          <div className="mh-portal-plegado">
         {datosSprint(latestAnalysis) && (
           <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-ritmo">
             <div className="mh-block-head"><h2 id="mh-ritmo" className="mh-block-title">Tu ritmo en el último video</h2></div>
@@ -252,66 +266,6 @@ export default function AthletePortal() {
             </details>
           </motion.section>
         )}
-
-        {serieEvolucion(sessions).puntos.length > 1 && (
-          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-evo">
-            <div className="mh-block-head">
-              <h2 id="mh-evo" className="mh-block-title">Tu evolución</h2>
-              <Link to="/evolution" className="mh-link">Ver más</Link>
-            </div>
-            <EvolucionIpt {...serieEvolucion(sessions)} />
-          </motion.section>
-        )}
-
-        {portalData?.baselineSession && latestAnalysis && (
-          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-base">
-            <div className="mh-block-head"><h2 id="mh-base" className="mh-block-title">Desde tu primera evaluación</h2></div>
-            <LineaBase simple sessions={[portalData.baselineSession,
-              { id: (sessions.find(x => x.analizada) || {}).id ?? 'actual', sessionDate: (sessions.find(x => x.analizada) || {}).sessionDate || new Date().toISOString(), analysis: latestAnalysis }]} />
-          </motion.section>
-        )}
-
-        {sessions.some(s => s.historia) && (
-          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-historia">
-            <div className="mh-block-head"><h2 id="mh-historia" className="mh-block-title">Tu historia técnica</h2></div>
-            <HistoriaTecnica simple sessions={sessions.filter(s => s.historia).map(s => ({ id: s.id, sessionDate: s.sessionDate, analysis: s.historia }))} />
-          </motion.section>
-        )}
-
-        {sessions[0] && (
-          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-carga">
-            <div className="mh-block-head"><h2 id="mh-carga" className="mh-block-title">¿Cómo te fue en tu última sesión?</h2></div>
-            <RegistroCarga key={sessions[0].id} sessionId={sessions[0].id} carga={sessions[0].carga} editable titulo={'Sesión del ' + fecha(sessions[0].sessionDate)}
-              onSaved={carga => setPortalData(d => d && { ...d, sessions: d.sessions.map(x => x.id === sessions[0].id ? { ...x, carga } : x) })} />
-          </motion.section>
-        )}
-
-        <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-sesiones">
-          <div className="mh-block-head">
-            <h2 id="mh-sesiones" className="mh-block-title">Tus sesiones</h2>
-            <Link to="/reviews" className="mh-link">Revisiones</Link>
-          </div>
-          {sessions.length ? (
-            <ul className="mh-list">
-              {sessions.map((s, idx) => (
-                <li key={s.id || idx}>
-                  <Link to={'/reviews?sessionId=' + s.id}>
-                    <span className="mh-list-text">
-                      <strong>{fecha(s.sessionDate)}</strong>
-                      <small>{s.sectorPrioritario ? 'A trabajar: ' + s.sectorPrioritario.replace(/^Sector \d+:\s*/, '')
-                        : s.analizada && s.iptScore == null ? 'Sin IPT: revisa el motivo'
-                        : s.analizada ? 'Sesión #' + (sessions.length - idx)
-                        : s.estadoVideo === 'failed' ? 'El análisis del video falló: vuelve a grabar'
-                        : s.estadoVideo === 'queued' || s.estadoVideo === 'processing' ? 'En análisis' : 'Sin video'}</small>
-                    </span>
-                    <ChipCarga carga={s.carga} />
-                    <span className={'mh-list-score' + (idx > 0 ? ' is-past' : '')}>{s.iptScore != null ? s.iptScore : '—'}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="mh-empty-line">Aún no tienes sesiones registradas.</p>}
-        </motion.section>
 
         <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-plan">
           <div className="mh-block-head">
@@ -348,6 +302,64 @@ export default function AthletePortal() {
             : ultimo.recomendaciones && !ultimo.recomendaciones.disponible
               ? (ultimo.recomendaciones.motivo_no_disponible || 'Tu último análisis no permite sugerir ejercicios.')
               : (ultimo.recomendaciones?.mensaje || 'Tu último análisis no encontró variables fuera de la referencia.')}</p>}
+        </motion.section>
+
+          </div>
+        </details>
+        <h2 id="portal-progreso" className="mh-portal-titulo">Tu progreso</h2>
+        <details className="mh-home-mas">
+          <summary><span>Tu progreso y tus sesiones</span><small>Evolución, historia técnica, sesiones y medallas</small></summary>
+          <div className="mh-portal-plegado">
+        {serieEvolucion(sessions).puntos.length > 1 && (
+          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-evo">
+            <div className="mh-block-head">
+              <h2 id="mh-evo" className="mh-block-title">Tu evolución</h2>
+              <Link to="/evolution" className="mh-link">Ver más</Link>
+            </div>
+            <EvolucionIpt {...serieEvolucion(sessions)} />
+          </motion.section>
+        )}
+
+        {portalData?.baselineSession && latestAnalysis && (
+          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-base">
+            <div className="mh-block-head"><h2 id="mh-base" className="mh-block-title">Desde tu primera evaluación</h2></div>
+            <LineaBase simple sessions={[portalData.baselineSession,
+              { id: (sessions.find(x => x.analizada) || {}).id ?? 'actual', sessionDate: (sessions.find(x => x.analizada) || {}).sessionDate || new Date().toISOString(), analysis: latestAnalysis }]} />
+          </motion.section>
+        )}
+
+        {sessions.some(s => s.historia) && (
+          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-historia">
+            <div className="mh-block-head"><h2 id="mh-historia" className="mh-block-title">Tu historia técnica</h2></div>
+            <HistoriaTecnica simple sessions={sessions.filter(s => s.historia).map(s => ({ id: s.id, sessionDate: s.sessionDate, analysis: s.historia }))} />
+          </motion.section>
+        )}
+
+        <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-sesiones">
+          <div className="mh-block-head">
+            <h2 id="mh-sesiones" className="mh-block-title">Tus sesiones</h2>
+            <Link to="/reviews" className="mh-link">Revisiones</Link>
+          </div>
+          {sessions.length ? (
+            <ul className="mh-list">
+              {sessions.map((s, idx) => (
+                <li key={s.id || idx}>
+                  <Link to={'/reviews?sessionId=' + s.id}>
+                    <span className="mh-list-text">
+                      <strong>{fecha(s.sessionDate)}</strong>
+                      <small>{s.sectorPrioritario ? 'A trabajar: ' + s.sectorPrioritario.replace(/^Sector \d+:\s*/, '')
+                        : s.analizada && s.iptScore == null ? 'Sin IPT: revisa el motivo'
+                        : s.analizada ? 'Sesión #' + (sessions.length - idx)
+                        : s.estadoVideo === 'failed' ? 'El análisis del video falló: vuelve a grabar'
+                        : s.estadoVideo === 'queued' || s.estadoVideo === 'processing' ? 'En análisis' : 'Sin video'}</small>
+                    </span>
+                    <ChipCarga carga={s.carga} />
+                    <span className={'mh-list-score' + (idx > 0 ? ' is-past' : '')}>{s.iptScore != null ? s.iptScore : '—'}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mh-empty-line">Aún no tienes sesiones registradas.</p>}
         </motion.section>
 
         {allMedals.length > 0 && (
@@ -387,6 +399,8 @@ export default function AthletePortal() {
             por debajo: lo importante es tu avance. Tu entrenador decide qué trabajar.
           </p>
         </div>
+          </div>
+        </details>
       </div>
     </Layout>
   );

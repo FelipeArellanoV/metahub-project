@@ -98,3 +98,20 @@ class TestMensajeSinComparacion(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_base_exportada_para_la_api_al_dia():
+    """Las preguntas frecuentes de la API citan la misma base (ADR-042): el JSON exportado debe coincidir."""
+    import exportar_evidencia as ex
+    if not ex.DESTINO.exists():
+        import pytest
+        pytest.skip('Sin la carpeta de la API en este entorno.')
+    assert ex.DESTINO.read_text(encoding='utf-8') == ex.texto(), 'Ejecute: python exportar_evidencia.py'
+
+
+def test_toda_referencia_tiene_doi_verificado():
+    """El 2026-12-01 las 20 referencias se contrastaron con Crossref y todas tienen DOI."""
+    import re
+    import evidencia as ev
+    for clave, ref in ev.BIBLIOGRAFIA.items():
+        assert ref.get('doi') and re.match(r'^10\.\d{4,9}/\S+$', ref['doi']), clave

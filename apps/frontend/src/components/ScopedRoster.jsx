@@ -223,30 +223,38 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
    </motion.div>}
    {!loading && !error && athletes.length>0 && <>
     {mode==='home' && <>
-     <label className="mh-athlete-picker"><span>Atleta</span>
-      <select value={id} onChange={event=>setId(event.target.value)}>
-       {athletes.map(athlete=><option key={athlete.id} value={athlete.id}>{athlete.name}{athlete.canEdit?'':' · club (solo lectura)'}</option>)}
-      </select>
-     </label>
-     <motion.div className="mh-home-grid" variants={staggerVariants(0.06)} initial="initial" animate="animate">
-      <UltimoAnalisis ficha={current} resumen={resumen}/>
+     {/* Inicio ordenado (UX 01-12): primero lo del equipo, después el atleta elegido; lo menos diario, plegado. */}
+     <section className="mh-home-seccion" aria-labelledby="home-equipo">
+      <h2 id="home-equipo" className="mh-home-titulo">Tu equipo hoy</h2>
+      {(()=>{const t=totalesEquipo(athletes);return <div className="mh-mini-stats mh-team-stats" aria-label="Resumen del equipo">
+       <Link to="/reviews" className={t.revisiones?'is-due':''}><strong>{t.revisiones}</strong><span>Por revisar</span></Link>
+       <Link to="/collaboration" className={t.vencidos?'is-late':''}><strong>{t.vencidos}</strong><span>Ejercicios vencidos</span></Link>
+       <Link to="/upload"><strong>{t.enCola}</strong><span>Videos en cola</span></Link>
+       <div><strong>{ownCount}</strong><span>A mi cargo</span></div>
+       <div><strong>{t.activos30d}</strong><span>Analizados en 30 días</span></div>
+       <div><strong>{totalSessions}</strong><span>Sesiones</span></div>
+      </div>;})()}
       <RequiereAtencion avisos={avisos}/>
-     </motion.div>
-     {current&&<motion.div className="mh-home-charts" variants={staggerVariants(0.06)} initial="initial" animate="animate">
-      <PanelPerfil ficha={current} resumen={resumen}/>
-      <PanelEvolucion ficha={current}/>
-      <PanelLineaBase ficha={current}/>
-      <PanelHistoria ficha={current}/>
-      <PanelSprint resumen={resumen}/>
-     </motion.div>}
-     {(()=>{const t=totalesEquipo(athletes);return <section className="mh-mini-stats mh-team-stats" aria-label="Resumen del equipo">
-      <div><strong>{ownCount}</strong><span>A mi cargo</span></div>
-      <div><strong>{t.activos30d}</strong><span>Analizados en 30 días</span></div>
-      <div><strong>{totalSessions}</strong><span>Sesiones</span></div>
-      <Link to="/reviews" className={t.revisiones?'is-due':''}><strong>{t.revisiones}</strong><span>Por revisar</span></Link>
-      <Link to="/collaboration" className={t.vencidos?'is-late':''}><strong>{t.vencidos}</strong><span>Ejercicios vencidos</span></Link>
-      <Link to="/upload"><strong>{t.enCola}</strong><span>Videos en cola</span></Link>
-     </section>;})()}
+     </section>
+     <section className="mh-home-seccion" aria-labelledby="home-atleta">
+      <h2 id="home-atleta" className="mh-home-titulo">Atleta</h2>
+      <label className="mh-athlete-picker"><span>Atleta</span>
+       <select value={id} onChange={event=>setId(event.target.value)}>
+        {athletes.map(athlete=><option key={athlete.id} value={athlete.id}>{athlete.name}{athlete.canEdit?'':' · club (solo lectura)'}</option>)}
+       </select>
+      </label>
+      <UltimoAnalisis ficha={current} resumen={resumen}/>
+      {current&&<PanelPerfil ficha={current} resumen={resumen}/>}
+      {current&&<details className="mh-home-mas">
+       <summary><span>Más del atleta</span><small>Evolución, línea base, historia técnica y ritmo</small></summary>
+       <motion.div className="mh-home-charts" variants={staggerVariants(0.06)} initial="initial" animate="animate">
+        <PanelEvolucion ficha={current}/>
+        <PanelLineaBase ficha={current}/>
+        <PanelHistoria ficha={current}/>
+        <PanelSprint resumen={resumen}/>
+       </motion.div>
+      </details>}
+     </section>
     </>}
     {!embedded && mode!=='home' && <motion.section className="stats-grid" variants={staggerVariants(0.05)} initial="initial" animate="animate">
      <motion.div variants={cardVariants} className="mh-grid-item"><StatCard icon={Users} label="A mi cargo" value={ownCount} detail="atletas propios"/></motion.div>
@@ -360,7 +368,7 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
          <div className="session-icon"><Video size={18}/></div>
          <div className="roster-session-info"><strong>Sesión #{session.id}</strong><small>{date(session.sessionDate)}</small></div>
          <span className="roster-session-score">{session.iptScore==null?'—':session.iptScore}<small>{session.iptScore==null?'':' IPT'}</small></span>
-         <span className={'status '+(session.iptScore==null?'warning':'success')}><span className="status-dot"/>{session.iptScore==null?'Pendiente de análisis':'Con análisis'}</span>
+         <span className={'status '+(session.iptScore!=null?'success':session.analysis?'neutral':'warning')}><span className="status-dot"/>{session.iptScore!=null?'Con IPT':session.analysis?'Analizada, sin IPT':'Pendiente de análisis'}</span>
          <ChipCarga carga={session.carga}/>
          <ChevronDown size={18}/>
         </summary>

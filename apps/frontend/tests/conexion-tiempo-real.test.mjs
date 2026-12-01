@@ -78,3 +78,24 @@ test('procesarBloques reparte solo los eventos "cambio" completos y guarda el re
   procesarBloques('retry: 5000\n\nevent: cambio\ndata: no-es-json\n\n', e => vistos.push(e));
   assert.equal(vistos.length, 1);
 });
+
+test('si un intermediario retiene la conexión (sin datos), se corta y se marca sin tiempo real', async () => {
+  const tr = await import('../src/services/tiempoReal.js');
+  const estados = [];
+  tr.alCambiarEstado(e => estados.push(e));
+  localStorage.setItem('metahub_token', jwt(900));
+  // Respuesta 200 cuyo cuerpo nunca entrega datos hasta que se aborta.
+  const anterior = window.fetch;
+  globalThis.fetch = window.fetch = async (url, op = {}) => ({
+    ok: true, status: 200,
+    body: { getReader: () => ({ read: () => new Promise((_, rechazar) => op.signal.addEventListener('abort', () => rechazar(Object.assign(new Error('abort'), { name: 'AbortError' })))) }) }
+  });
+  const reloj = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms) => reloj(fn, ms >= 10000 && ms < 100000 ? 5 : ms);   // acelera la vigilancia
+  const quitar = tr.suscribir(() => {});
+  await new Promise(r => reloj(r, 60));
+  globalThis.setTimeout = reloj;
+  quitar();
+  window.fetch = anterior;
+  assert.ok(estados.includes('sin_tiempo_real'), 'estados: ' + estados.join(','));
+});

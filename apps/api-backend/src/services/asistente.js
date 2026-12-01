@@ -271,6 +271,8 @@ async function responder(user, sessionId, body) {
   if (!(user.role === 'entrenador' && ses.trainerId === user.id)) fail(403, 'Solo el entrenador responsable consulta al asistente.');
   const seguro = contextoSeguro(ses.analysis);
   if (!seguro) fail(409, 'Esta sesión no tiene un análisis con hallazgos para explicar.');
+  // Preguntas frecuentes (ADR-042): reglas sobre el análisis y la base de evidencia verificada, sin IA ni costo.
+  if (body && typeof body.frecuente === 'string') return require('./preguntasFrecuentes').responder(body.frecuente, seguro.ctx, ses.analysis);
   return consultar(seguro, pregunta);
 }
 

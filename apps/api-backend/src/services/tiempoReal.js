@@ -122,7 +122,9 @@ function conectar(req, res) {
     return res.end(JSON.stringify({ error: 'Demasiadas conexiones abiertas para esta cuenta.' }));
   }
   res.writeHead(200, {
-    'Content-Type': 'text/event-stream; charset=utf-8',
+    // Exactamente 'text/event-stream', sin charset: cloudflared (túnel) solo entrega al instante ese tipo; con
+    // parámetros lo retiene en un búfer (prueba del 2026-12-01). SSE es UTF-8 por definición.
+    'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache, no-transform',
     'Connection': 'keep-alive',
     'X-Accel-Buffering': 'no'

@@ -8,7 +8,9 @@ cada una con su propio nivel de evidencia:
 2. Corrección: ¿los ejercicios propuestos cambian esa variable o mejoran el sprint?
 
 Reglas:
-- Solo se citan trabajos verificados en su fuente (resumen o texto completo) el 2026-11-29. Lo que no tiene estudio
+- Solo se citan trabajos verificados en su fuente (resumen o texto completo) el 2026-11-29. El 2026-12-01 las 20
+  referencias se contrastaron con Crossref (analysis/validar_bibliografia.py): título, año y primer autor coinciden en
+  todas, y se agregaron los DOI de las 6 que no lo tenían. Lo que no tiene estudio
   se declara "práctica de entrenadores" (nivel D); no se rellena con citas genéricas.
 - Si la evidencia contradice la relevancia de una falla, la ficha lo dice ("en_contra") y la prioridad baja.
 - Es la ÚNICA fuente que puede citar el asistente (ADR-033): el asistente no puede citar nada fuera de BIBLIOGRAFIA.
@@ -62,7 +64,7 @@ BIBLIOGRAFIA = {
     "weyand_2000": {
         "cita": "Weyand PG, Sternlight DB, Bellizzi MJ, Wright S. Faster top running speeds are achieved with greater "
                 "ground forces not more rapid leg movements. J Appl Physiol. 2000;89(5):1991-1999.",
-        "doi": None, "tipo": "observacional", "poblacion": "33 corredores en cinta",
+        "doi": "10.1152/jappl.2000.89.5.1991", "tipo": "observacional", "poblacion": "33 corredores en cinta",
     },
     "clark_2020": {
         "cita": "Clark KP, Meng CR, Stearne DJ. 'Whip from the hip': thigh angular motion, ground contact mechanics, "
@@ -72,7 +74,7 @@ BIBLIOGRAFIA = {
     "chumanov_2011": {
         "cita": "Chumanov ES, Heiderscheit BC, Thelen DG. Hamstring musculotendon dynamics during stance and swing "
                 "phases of high-speed running. Med Sci Sports Exerc. 2011;43(3):525-532.",
-        "doi": None, "tipo": "simulacion", "poblacion": "12 sujetos, 80-100 % de la velocidad máxima",
+        "doi": "10.1249/MSS.0b013e3181f23fe8", "tipo": "simulacion", "poblacion": "12 sujetos, 80-100 % de la velocidad máxima",
     },
     "van_der_horst_2015": {
         "cita": "van der Horst N, Smits DW, Petersen J, Goedhart EA, Backx FJ. The preventive effect of the Nordic "
@@ -83,7 +85,7 @@ BIBLIOGRAFIA = {
     "saez_de_villarreal_2012": {
         "cita": "Sáez de Villarreal E, Requena B, Cronin JB. The effects of plyometric training on sprint performance: "
                 "a meta-analysis. J Strength Cond Res. 2012;26(2):575-584.",
-        "doi": None, "tipo": "metaanalisis", "poblacion": "26 estudios",
+        "doi": "10.1519/JSC.0b013e318220fd03", "tipo": "metaanalisis", "poblacion": "26 estudios",
     },
     "seitz_2014": {
         "cita": "Seitz LB, Reyes A, Tran TT, Saez de Villarreal E, Haff GG. Increases in lower-body strength transfer "
@@ -99,12 +101,12 @@ BIBLIOGRAFIA = {
     "rumpf_2012": {
         "cita": "Rumpf MC, Cronin JB, Pinder SD, Oliver J, Hughes M. Effect of different training methods on running "
                 "sprint times in male youth. Pediatr Exerc Sci. 2012;24(2):170-186.",
-        "doi": None, "tipo": "metaanalisis", "poblacion": "varones de 8 a 18 años, 15 estudios",
+        "doi": "10.1123/pes.24.2.170", "tipo": "metaanalisis", "poblacion": "varones de 8 a 18 años, 15 estudios",
     },
     "lloyd_2012": {
         "cita": "Lloyd RS, Oliver JL, Hughes MG, Williams CA. The effects of 4-weeks of plyometric training on reactive "
                 "strength index and leg stiffness in male youths. J Strength Cond Res. 2012;26(10):2812-2819.",
-        "doi": None, "tipo": "experimental_controlado", "poblacion": "129 niños de 9, 12 y 15 años",
+        "doi": "10.1519/JSC.0b013e318242d2ec", "tipo": "experimental_controlado", "poblacion": "129 niños de 9, 12 y 15 años",
     },
     "lloyd_2014_consenso": {
         "cita": "Lloyd RS, Faigenbaum AD, Stone MH, et al. Position statement on youth resistance training: the 2014 "
@@ -114,7 +116,7 @@ BIBLIOGRAFIA = {
     "meyers_2017": {
         "cita": "Meyers RW, Oliver JL, Hughes MG, Lloyd RS, Cronin JB. Influence of age, maturity, and body size on the "
                 "spatiotemporal determinants of maximal sprint speed in boys. J Strength Cond Res. 2017;31(4):1009-1016.",
-        "doi": None, "tipo": "observacional", "poblacion": "375 niños, 13,0 años de media",
+        "doi": "10.1519/JSC.0000000000001310", "tipo": "observacional", "poblacion": "375 niños, 13,0 años de media",
     },
     "chatzilazaridis_2024": {
         "cita": "Chatzilazaridis I, Panoutsakopoulos V, Bassa E, Kotzamanidou MC, Papaiakovou GI. Effects of age and sex "
