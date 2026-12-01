@@ -47,6 +47,8 @@ services:
       TRUST_PROXY_HOPS: 1
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:5173,http://127.0.0.1:5173}
       ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-false}
+      # Asistente técnico (ADR-033). Sin clave, el asistente responde 503 y el resto de la app funciona igual.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

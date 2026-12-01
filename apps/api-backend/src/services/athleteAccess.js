@@ -70,6 +70,8 @@ async function detail(user,id) {
    FROM sessions s JOIN athletes a ON a.id=s.athlete_id
    WHERE a.id=$2 AND `+scope+` ORDER BY s.session_date DESC,s.id DESC`,[user.id,athlete.id])).rows;
  } else sessions=await repo.getSessionsForAthlete(athlete.id);
+ // Carga percibida de cada sesión (ADR-030): contexto para leer la técnica.
+ sessions=await require('./cargaSesion').adjuntar(sessions);
  const sportProfile=await require('./perfilDeportivo').obtener(athlete.id);
  return {athlete:{...athlete,sportProfile},sessions,progress:computeProgress(sessions,sessions.find(s=>s.analysis)?.analysis || null)};
 }

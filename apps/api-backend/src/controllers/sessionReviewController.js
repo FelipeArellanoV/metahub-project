@@ -23,7 +23,8 @@ async function handle(req,res){
    const sessions=(await pool.query(`
     SELECT s.id,s.session_date AS "sessionDate",s.ipt_score AS "iptScore",s.analysis,
      coalesce(r.status,'pending') AS "reviewStatus",coalesce(r.observations,'') AS observations,
-     coalesce(r.version,0) AS "reviewVersion",r.updated_at AS "reviewedAt"
+     coalesce(r.version,0) AS "reviewVersion",r.updated_at AS "reviewedAt",
+     coalesce(s.video_url LIKE '/api/videos/%',false) AS "tieneVideo"
     FROM sessions s LEFT JOIN session_reviews r ON r.session_id=s.id
     WHERE s.athlete_id=$1 ORDER BY s.session_date DESC,s.id DESC`,[athlete.id])).rows;
    const tasks=(await pool.query(`

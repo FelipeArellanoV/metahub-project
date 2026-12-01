@@ -1,10 +1,11 @@
 import {forwardRef,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {Video,RefreshCw} from 'lucide-react';
 import {BODY_CONNECTIONS,containRect,isVisible,poseAt} from '../services/poseGeometry.js';
+import {estela as calcularEstela} from '../services/visualizaciones.js';
 import '../pose-video.css';
 const BASE=import.meta.env.VITE_API_BASE||'';
 const headers=()=>({Authorization:'Bearer '+(localStorage.getItem('metahub_token')||'')});
-const PoseVideo=forwardRef(function PoseVideo({sessionId,title='Video con análisis corporal',showSkeleton=true,skeletonOnly=false,canAnalyze=false,controls=true,onTime,onReady,onEnded},ref){
+const PoseVideo=forwardRef(function PoseVideo({sessionId,title='Video con análisis corporal',showSkeleton=true,skeletonOnly=false,canAnalyze=false,controls=true,etiqueta='',estela=null,onTime,onReady,onEnded},ref){
  const video=useRef(null),canvas=useRef(null),stage=useRef(null);
  const [source,setSource]=useState(''),[track,setTrack]=useState(null),[error,setError]=useState(''),[poseError,setPoseError]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState('Esperando video');
  const [ratio,setRatio]=useState(16/9);
@@ -14,7 +15,10 @@ const PoseVideo=forwardRef(function PoseVideo({sessionId,title='Video con análi
   seek:fraction=>{const v=video.current;if(v&&Number.isFinite(v.duration))v.currentTime=Math.max(0,Math.min(v.duration,fraction*v.duration));},
   setRate:rate=>{if(video.current)video.current.playbackRate=Math.max(.0625,Math.min(16,rate));},
   duration:()=>video.current?.duration||0,time:()=>video.current?.currentTime||0,
-  fps:()=>track?.fps||30
+  fps:()=>track?.fps||30,
+  // Comparación por evento del paso: tiempo absoluto del archivo y trayectoria con su factor de cámara lenta.
+  seekTime:t=>{const v=video.current;if(v&&Number.isFinite(v.duration))v.currentTime=Math.max(0,Math.min(v.duration,t));},
+  track:()=>track
  }),[track]);
  async function loadPose(signal){
   const response=await fetch(BASE+'/api/videos/'+sessionId+'/pose',{headers:headers(),signal,cache:'no-store'});
@@ -64,13 +68,28 @@ const PoseVideo=forwardRef(function PoseVideo({sessionId,title='Video con análi
       ctx.beginPath();ctx.arc(p[0],p[1],index<11?2.5:4,0,Math.PI*2);ctx.fill();
      });
     }
+    // Estela (ADR-034): recorrido del pie (naranjo) y de la cadera (blanco) en los últimos 0,6 s, desvaneciéndose.
+    if(estela&&track&&fit){
+     const e=calcularEstela(track,v.currentTime,.6);
+     const trazo=(lista,color,ancho)=>{
+      for(let i=1;i<lista.length;i++){
+       const a=lista[i-1],b=lista[i];
+       ctx.globalAlpha=Math.max(.08,1-b.edad);ctx.strokeStyle=color;ctx.lineWidth=ancho;ctx.lineCap='round';
+       ctx.beginPath();ctx.moveTo(fit.x+a.x*fit.width,fit.y+a.y*fit.height);ctx.lineTo(fit.x+b.x*fit.width,fit.y+b.y*fit.height);ctx.stroke();
+      }
+      ctx.globalAlpha=1;
+     };
+     const ancho=Math.max(3,Math.min(fit.width,fit.height)/110);
+     if(estela.pie){trazo(e.pieA,'#FF5A1F',ancho);trazo(e.pieB,'#FF9A6B',ancho);}
+     if(estela.cadera)trazo(e.cadera,'#FFFFFF',ancho*.8);
+    }
     const message=!showSkeleton?'Esqueleto oculto':!track?'Sin trayectoria corporal':count>=12?'Cuerpo detectado':count>0?'Detección parcial':'Sin postura fiable en este cuadro';
     setStatus(previous=>previous===message?previous:message);
    }
    frameId=requestAnimationFrame(redraw);
   };
   redraw();return()=>cancelAnimationFrame(frameId);
- },[track,source,showSkeleton]);
+ },[track,source,showSkeleton,estela?.pie,estela?.cadera]);
  // El análisis corre en la cola del servidor: se pide y luego se consulta su estado sin bloquear la página.
  const polling=useRef(null);
  useEffect(()=>()=>clearTimeout(polling.current),[]);
@@ -107,6 +126,7 @@ const PoseVideo=forwardRef(function PoseVideo({sessionId,title='Video con análi
    {!source&&<div className="pose-video-empty"><Video size={32}/><p>{error||'Cargando el video original…'}</p></div>}
    {source&&<span className="pose-video-status">{status}</span>}
   </div>
+  {source&&etiqueta&&<p className="pose-video-event" role="status">{etiqueta}</p>}
   <footer>
    {error&&source&&<p role="alert">{error}</p>}
    {poseError&&<p>{poseError}</p>}

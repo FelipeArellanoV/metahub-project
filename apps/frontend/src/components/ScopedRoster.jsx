@@ -11,6 +11,10 @@ import {EvolucionIpt,PerfilIpt} from './GraficosIpt.jsx';
 import {CalidadToma,DatosSprint,DetalleSesion,PerfilComparado,ResumenAtleta,TablaDiferencias} from './DetalleAnalisis.jsx';
 import {calidadToma,datosSprint} from '../services/detalleAnalisis.js';
 import PerfilDeportivo from './PerfilDeportivo.jsx';
+import {ChipCarga,LineaBase,RegistroCarga} from './SeguimientoAtleta.jsx';
+import FotogramasClave from './FotogramasClave.jsx';
+import HistoriaTecnica from './HistoriaTecnica.jsx';
+import {Flag} from 'lucide-react';
 import {perfilDeAnalisis,serieEvolucion} from '../services/informeIpt.js';
 import EvolucionMetricas from './EvolucionMetricas.jsx';
 
@@ -99,6 +103,22 @@ function PanelEvolucion({ficha}){
   <div className="ipt-panel-head"><div><span className="eyebrow">EVOLUCIÓN</span><h2 id="mh-evolucion">IPT en el tiempo</h2>
    <p>Cada punto es una sesión; la línea vertical, su intervalo de confianza 95 %.</p></div><TrendingUp size={22} className="panel-icon"/></div>
   <EvolucionIpt puntos={serie.puntos} otrasVersiones={serie.otrasVersiones}/>
+ </motion.section>;
+}
+/** Línea base personal (ADR-030): el atleta frente a su propia primera evaluación v3. */
+function PanelLineaBase({ficha}){
+ return <motion.section variants={cardVariants} className="panel-card ipt-panel" aria-labelledby="mh-linea-base">
+  <div className="ipt-panel-head"><div><span className="eyebrow">SEGUIMIENTO PERSONAL</span><h2 id="mh-linea-base">Frente a su línea base</h2>
+   <p>Cada variable de la última sesión comparada con la evaluación inicial del mismo atleta.</p></div><Flag size={22} className="panel-icon"/></div>
+  <LineaBase sessions={ficha.sessions}/>
+ </motion.section>;
+}
+/** Historia técnica (ADR-031): cada falla, de la detección a la corrección. */
+function PanelHistoria({ficha}){
+ return <motion.section variants={cardVariants} className="panel-card ipt-panel" aria-labelledby="mh-historia">
+  <div className="ipt-panel-head"><div><span className="eyebrow">DE LA FALLA A LA CORRECCIÓN</span><h2 id="mh-historia">Historia técnica</h2>
+   <p>Cada falla detectada, sesión a sesión, con los ejercicios asignados para corregirla.</p></div><TrendingUp size={22} className="panel-icon"/></div>
+  <HistoriaTecnica sessions={ficha.sessions} athleteId={ficha.athlete.id}/>
  </motion.section>;
 }
 /** Perfil por variable del último análisis con IPT v3. */
@@ -212,6 +232,8 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
       <PanelPerfil ficha={current} resumen={resumen}/>
       <PanelEvolucion ficha={current}/>
       <EvolucionMetricas sessions={current.sessions}/>
+      <PanelLineaBase ficha={current}/>
+      <PanelHistoria ficha={current}/>
       <PanelSprint resumen={resumen}/>
      </motion.div>}
      {(()=>{const t=totalesEquipo(athletes);return <section className="mh-mini-stats mh-team-stats" aria-label="Resumen del equipo">
@@ -325,6 +347,8 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
      </motion.section>}
      {(mode==='reports'||mode==='sessions')&&<PanelEvolucion ficha={current}/>}
      {(mode==='reports'||mode==='sessions')&&<EvolucionMetricas sessions={current.sessions}/>}
+     {(mode==='reports'||mode==='sessions')&&<PanelLineaBase ficha={current}/>}
+     {(mode==='reports'||mode==='sessions')&&<PanelHistoria ficha={current}/>}
      <motion.section variants={cardVariants} className="panel-card">
       <div className="panel-heading"><div><span className="eyebrow">EVOLUCIÓN REGISTRADA</span><h2>{mode==='sessions'?'Sesiones de pista':'Historial de evaluaciones'}</h2></div><CalendarDays size={24} className="panel-icon"/></div>
       {!sessions.length && <div className="empty-card"><p>Este atleta aún no tiene sesiones registradas.</p></div>}
@@ -335,15 +359,19 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
          <div className="roster-session-info"><strong>Sesión #{session.id}</strong><small>{date(session.sessionDate)}</small></div>
          <span className="roster-session-score">{session.iptScore==null?'—':session.iptScore}<small>{session.iptScore==null?'':' IPT'}</small></span>
          <span className={'status '+(session.iptScore==null?'warning':'success')}><span className="status-dot"/>{session.iptScore==null?'Pendiente de análisis':'Con análisis'}</span>
+         <ChipCarga carga={session.carga}/>
          <ChevronDown size={18}/>
         </summary>
         <div className="roster-history-detail">
          {session.videoUrl?.startsWith('/api/videos/') && <SessionVideo sessionId={session.id}/>}
+         {session.videoUrl?.startsWith('/api/videos/') && session.analysis && <FotogramasClave sessionId={session.id} analysis={session.analysis}/>}
          <Link className="secondary-button" to={'/reviews?athleteId='+current.athlete.id+'&sessionId='+session.id}>Ver revisión y ejercicios</Link>
          {session.analysis && <Link className="secondary-button" to={informeUrl(current.athlete.id,session.id)}><FileText size={16}/>Informe PDF</Link>}
          {session.notes && <p>{session.notes}</p>}
          {session.analysis?.diagnostico && <p>{readable(session.analysis.diagnostico)}</p>}
          {session.analysis?.motivo && session.iptScore==null && <p>{readable(session.analysis.motivo)}</p>}
+         <RegistroCarga sessionId={session.id} carga={session.carga} editable={current.athlete.canEdit}
+          onSaved={carga=>setDetail(d=>d&&{...d,sessions:d.sessions.map(x=>x.id===session.id?{...x,carga}:x)})}/>
          {session.analysis && <DetalleSesion analysis={session.analysis} idBase={'ses-'+session.id}/>}
         </div>
        </motion.details>

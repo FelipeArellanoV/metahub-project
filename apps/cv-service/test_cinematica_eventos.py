@@ -265,3 +265,44 @@ if __name__ == "__main__":
         prueba()
         print("OK  ", prueba.__name__)
     print(len(pruebas), "pasadas")
+
+
+# ------------------------------------------------------------------ huecos breves (ADR-032)
+
+def test_rellena_y_cierra_solo_huecos_breves():
+    import numpy as np
+    from cinematica_eventos import _rellenar_huecos, _cerrar_huecos
+    v = np.array([1.0, np.nan, 3.0, np.nan, np.nan, np.nan, 7.0, np.nan])
+    r = _rellenar_huecos(v, 2)
+    assert r[1] == 2.0                                   # hueco de 1: interpolado
+    assert np.isnan(r[3:6]).all()                        # hueco de 3 > 2: se respeta
+    assert np.isnan(r[7])                                # sin dato al otro lado: no se extrapola
+    m = np.array([True, False, False, True, False, False, False, True])
+    assert _cerrar_huecos(m, 2).tolist() == [True, True, True, True, False, False, False, True]
+
+
+def _quitar_pierna(cuadros, cada, lado="left"):
+    out = []
+    for i, c in enumerate(cuadros):
+        kp = dict(c["kp"])
+        if i % cada == 0:
+            for p in ("knee", "ankle", "heel", "foot_index"):
+                kp.pop(f"{lado}_{p}", None)
+        out.append({"t": c["t"], "kp": kp})
+    return out
+
+
+def test_un_cuadro_sin_una_pierna_no_borra_apoyos_a_60_hz():
+    base = analizar_cinematica_eventos(corredor(fs=60.0), 60.0)
+    con_huecos = analizar_cinematica_eventos(_quitar_pierna(corredor(fs=60.0), 5), 60.0)
+    assert base["valida"] and con_huecos["valida"], con_huecos.get("motivo")
+    assert con_huecos["conteo_pasos"] >= base["conteo_pasos"] - 1
+    assert abs(con_huecos["variables"]["tiempo_apoyo_s"]["media"] - base["variables"]["tiempo_apoyo_s"]["media"]) < 0.02
+
+
+def test_contacto_y_despegue_caen_en_cuadros_medidos():
+    cuadros = _quitar_pierna(corredor(fs=60.0), 5)
+    r = analizar_cinematica_eventos(cuadros, 60.0)
+    medidos = {round(c["t"], 2) for c in cuadros if "left_ankle" in c["kp"] and "right_ankle" in c["kp"]}   # la salida redondea a 2 decimales
+    for p in r["pasos"]:
+        assert round(p["t_contacto"], 2) in medidos and round(p["t_despegue"], 2) in medidos

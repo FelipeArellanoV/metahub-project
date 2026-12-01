@@ -167,6 +167,14 @@ export const api = {
         body: JSON.stringify(sessionData)
       });
       return res.session;
+    },
+
+    /** Asistente técnico (ADR-033): explica el análisis guardado o responde una pregunta sobre él. */
+    async asistente(sessionId, pregunta) {
+      return request(`${API_BASE}/api/sessions/${sessionId}/asistente`, {
+        method: 'POST',
+        body: JSON.stringify(pregunta ? { pregunta } : {})
+      });
     }
   },
 

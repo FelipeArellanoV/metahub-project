@@ -14,6 +14,7 @@
  */
 
 const dbRepository = require('../db/repository');
+const { adjuntar: adjuntarCarga } = require('../services/cargaSesion');
 
 const ANALYSIS_KEYS = [
   'ipt_score', 'categoria', 'badge', 'diagnostico', 'desglose_sectores',
@@ -48,10 +49,11 @@ function buildAnalysisSummary(raw) {
   if (raw.video_info && typeof raw.video_info === 'object') {
     const { duration_seconds, fps, detection_rate_pct, filename, sha256, size_bytes, source,
       analyzed_frames, valid_frames, valid_rate_pct, low_confidence, resolution,
-      calidad_video, calidad_datos } = raw.video_info;
+      calidad_video, calidad_datos, factor_camara_lenta } = raw.video_info;
     // Trazabilidad y calidad de la detección: permiten demostrar qué video se analizó y con qué confianza.
     summary.video_info = { duration_seconds, fps, detection_rate_pct, filename, sha256, size_bytes, source,
-      analyzed_frames, valid_frames, valid_rate_pct, low_confidence, resolution, calidad_video, calidad_datos };
+      analyzed_frames, valid_frames, valid_rate_pct, low_confidence, resolution, calidad_video, calidad_datos,
+      factor_camara_lenta };
   } else if (ipt.video_info && typeof ipt.video_info === 'object') {
     summary.video_info = ipt.video_info;
   }
@@ -135,7 +137,7 @@ async function getAthleteSessions(req, res) {
     const athleteId = req.params.athleteId;
     const trainerId = req.user.id;
 
-    const sessions = await dbRepository.getSessionsByAthlete(athleteId, trainerId);
+    const sessions = await adjuntarCarga(await dbRepository.getSessionsByAthlete(athleteId, trainerId));
     return res.json({ sessions });
   } catch (err) {
     const status = err.statusCode || 500;

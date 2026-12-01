@@ -97,3 +97,35 @@ test('resumen del atleta con mejor IPT, tendencia y variable recurrente', () => 
 test('el glosario cubre todas las variables de la tabla', () => {
   for (const { claves } of FASES_VARIABLES) for (const k of claves) assert.ok(GLOSARIO[k]?.simple, k);
 });
+
+test('seguimiento de las fallas: si la corrección funcionó, con criterio de IC y misma versión del IPT', async () => {
+  const { seguimientoDeFallas, analisisAnteriorComparable, lecturaCambio } = await import('../src/services/analisisSesion.js');
+  const falla = (valor, z) => ({ disponible: true, hallazgos: [{ id: 'rodilla_min_balanceo', titulo: 'Rodilla mínima en el recobro fuera del rango de referencia', valor, z, unidad: '°' }] });
+  const antes = analisis(60, [59, 61], { recomendaciones: falla(60, 5.1) });
+  // Sigue la falla, pero se acercó con IC sin superposición: cambio real.
+  const sigue = analisis(52, [51, 53], { recomendaciones: falla(52, 3.6) });
+  const s1 = seguimientoDeFallas(sigue, antes);
+  assert.equal(s1.porHallazgo.rodilla_min_balanceo.antes, 60);
+  assert.equal(s1.porHallazgo.rodilla_min_balanceo.despues, 52);
+  assert.deepEqual(s1.porHallazgo.rodilla_min_balanceo.lectura, { tono: 'ok', texto: 'Se acercó a la referencia (cambio real)' });
+  assert.deepEqual(s1.corregidas, []);
+  // Ya no hay falla y la variable está dentro de la referencia: queda como corregida.
+  const corregida = analisis(33, [32, 34], { recomendaciones: { disponible: true, hallazgos: [] } });
+  const s2 = seguimientoDeFallas(corregida, antes);
+  assert.deepEqual(s2.corregidas.map(c => [c.id, c.antes, c.despues]), [['rodilla_min_balanceo', 60, 33]]);
+  // Sin falla porque el análisis no fue evaluable (no comparable): NO se da por corregida.
+  const noEvaluable = analisis(33, [32, 34], { recomendaciones: { disponible: true, hallazgos: [] } });
+  noEvaluable.comparacion_referencia.rodilla_min_balanceo.estado = 'no_comparable';
+  assert.deepEqual(seguimientoDeFallas(noEvaluable, antes).corregidas, []);
+  // Versiones distintas del IPT o sin análisis anterior: sin seguimiento.
+  assert.equal(seguimientoDeFallas(sigue, { ...antes, version: '2.0' }), null);
+  assert.equal(seguimientoDeFallas(sigue, null), null);
+  // Dentro de la variación entre pasos, y sin IC.
+  assert.equal(lecturaCambio({ seAcerca: false, real: false }).tono, 'muted');
+  assert.match(lecturaCambio({ seAcerca: true, real: null }).texto, /sin intervalo/);
+  assert.equal(lecturaCambio({ seAcerca: false, real: false, delta: 0, zAntes: 2.85, zDespues: 2.85 }).texto, 'Sin cambio');
+  // Análisis anterior comparable: salta sesiones sin análisis y de otra versión.
+  const ses = [{ id: 3, analysis: sigue }, { id: 2, analysis: null }, { id: 1, analysis: { ...antes, version: '2.0' } }, { id: 0, analysis: antes }];
+  assert.equal(analisisAnteriorComparable(ses, ses[0]), antes);
+  assert.equal(analisisAnteriorComparable(ses, ses[3]), null);
+});

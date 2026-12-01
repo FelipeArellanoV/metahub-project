@@ -158,3 +158,133 @@
 /* Selector de atleta: la opción más larga no debe ensanchar la página en el celular (bug previo a ADR-026). */
 .mh-athlete-picker{min-width:0;max-width:100%}
 .mh-athlete-picker select{min-width:0;width:100%;flex:1 1 0}
+
+/* Corrección según el sentido del error y seguimiento de la falla (ADR-027) */
+.mh-findings .mh-finding-fix{display:block;padding:8px 10px;border-radius:10px;background:var(--mh-surface-2);color:var(--mh-text)}
+.mh-findings .mh-finding-fix.is-none{color:var(--mh-muted)}
+.mh-findings .mh-finding-fix b{color:var(--mh-text)}
+.mh-findings .mh-finding-trend{display:block;font-size:12.5px}
+.mh-findings .mh-finding-trend.is-ok{color:var(--mh-ok)}
+.mh-findings .mh-finding-trend.is-bad{color:var(--mh-bad,var(--mh-warn))}
+.mh-findings .mh-finding-trend.is-muted{color:var(--mh-muted)}
+.mh-drill-phase .mh-chip{margin-right:4px}
+
+/* Seguimiento del atleta y plan del equipo (ADR-030) */
+.sa-avisos{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.sa-carga{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:var(--mh-surface-2)}
+.sa-carga h4{margin:0;font-size:13.5px;color:var(--mh-text)}
+.sa-carga p{margin:0;font-size:13px;color:var(--mh-text-2)}
+.sa-carga-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.sa-carga-campos label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mh-muted);min-width:0}
+.sa-carga-campos select,.sa-carga-campos input{min-height:40px;border-radius:10px;border:1px solid var(--mh-line);background:var(--mh-surface);color:var(--mh-text);padding:0 10px;font-size:13.5px;min-width:0;width:100%}
+.sa-carga-nota{grid-column:1/-1}
+.sa-carga-acciones{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.sa-ok{color:var(--mh-ok)}.sa-error{color:var(--mh-bad)}
+.sa-base{display:grid;gap:12px}
+.sa-base-select{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--mh-muted);max-width:360px}
+.sa-base-select select{min-height:40px;border-radius:10px;border:1px solid var(--mh-line);background:var(--mh-surface);color:var(--mh-text);padding:0 10px}
+.sa-base-lead{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--mh-text-2)}
+.sa-base-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.sa-base-lista li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 12px;border-radius:12px;background:var(--mh-surface-2)}
+.sa-base-var{font-size:13.5px;font-weight:600;color:var(--mh-text)}
+.sa-base-val{font-variant-numeric:tabular-nums;font-size:13.5px;color:var(--mh-text)}
+.sa-base-lectura{grid-column:1/-1;font-size:12.5px}
+.sa-base-lectura.is-ok{color:var(--mh-ok)}.sa-base-lectura.is-bad{color:var(--mh-bad)}.sa-base-lectura.is-muted{color:var(--mh-muted)}
+.mh-chip.muted{background:var(--mh-surface-2);color:var(--mh-muted)}
+.pe-details summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;cursor:pointer;list-style:none}
+.pe-details summary::-webkit-details-marker{display:none}
+.pe{display:grid;gap:12px;margin-top:12px}
+.pe-objetivos{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.pe-objetivo{display:grid;gap:10px;padding:14px;border-radius:16px;background:var(--mh-surface);border:1px solid var(--mh-card-line)}
+.pe-objetivo-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.pe-objetivo-head strong{font-size:15px;color:var(--mh-text)}
+.pe-objetivo p{margin:0;font-size:13px;line-height:1.45;color:var(--mh-text-2)}
+.pe-atletas{margin:0;padding:0;border:0;display:grid;gap:6px}
+.pe-atletas legend{font-size:12px;font-weight:600;color:var(--mh-muted);margin-bottom:4px}
+.pe-atletas label{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--mh-text);min-height:32px}
+.pe-atletas input{margin-top:2px;width:18px;height:18px;flex:none}
+.pe-atletas .is-molestia em{color:var(--mh-bad);font-style:normal}
+.pe-ejercicios{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px;color:var(--mh-text)}
+.pe-ejercicios small{color:var(--mh-muted)}
+.pe-ejercicios ul{margin:2px 0 0;padding-left:16px}
+.pe-resto{margin:0;display:grid;gap:4px;font-size:12.5px}
+.pe-resto dt{font-weight:600;color:var(--mh-muted)}.pe-resto dd{margin:0 0 6px;color:var(--mh-text-2)}
+
+/* Fotogramas clave e historia técnica (ADR-031) */
+.fc{display:grid;gap:10px}
+.fc-video{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.fc-lista{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.fc-lista figure{margin:0;display:grid;gap:8px;padding:10px;border-radius:16px;background:var(--mh-surface-2)}
+.fc-lista canvas{width:100%;height:auto;border-radius:10px;background:#000;display:block}
+.fc-lista figcaption{display:grid;gap:4px;font-size:13px;color:var(--mh-text-2)}
+.fc-lista figcaption strong{color:var(--mh-text);font-size:13.5px}
+.fc-lista figcaption small{color:var(--mh-muted)}
+.fc-lista .mh-chip{justify-self:start}
+.ht{display:grid;gap:12px}
+.ht-lista{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ht-falla{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:var(--mh-surface-2)}
+.ht-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ht-head strong{font-size:14px;color:var(--mh-text)}
+.ht-linea{list-style:none;margin:0;padding:6px 0 0;display:flex;gap:0;overflow-x:auto;position:relative}
+.ht-punto{flex:1 0 64px;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;text-align:center}
+.ht-punto::before{content:"";position:absolute;top:7px;left:-50%;width:100%;height:2px;background:var(--mh-line)}
+.ht-punto:first-child::before{display:none}
+.ht-marca{width:16px;height:16px;border-radius:50%;position:relative;z-index:1;border:2px solid var(--mh-surface-2)}
+.ht-punto small{font-size:11.5px;color:var(--mh-muted);font-variant-numeric:tabular-nums}
+.ht-punto .ht-z{color:var(--mh-text-2)}
+.is-falla .ht-marca,.ht-leyenda .is-falla{background:var(--mh-bad)}
+.is-dudosa .ht-marca,.ht-leyenda .is-dudosa{background:var(--mh-warn)}
+.is-ok .ht-marca,.ht-leyenda .is-ok{background:var(--mh-ok)}
+.is-no_comparable .ht-marca,.is-sin_dato .ht-marca,.ht-leyenda .is-no_comparable{background:var(--mh-muted)}
+.ht-detalle{margin:0;font-size:13px;line-height:1.45;color:var(--mh-text-2)}
+.ht-leyenda{margin:0;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mh-muted)}
+.ht-leyenda span{display:inline-flex;align-items:center;gap:6px}
+.ht-leyenda i{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+/* Respaldo bibliográfico y asistente técnico (ADR-033) */
+.ev-respaldo,.ev-asistente{display:grid;gap:10px;margin:12px 0;padding:14px;border-radius:14px;background:var(--mh-surface-2)}
+.ev-respaldo h3,.ev-asistente h3{display:flex;align-items:center;gap:6px;margin:0;font-size:15px;color:var(--mh-text)}
+.ev-bloque{display:grid;gap:4px;font-size:13.5px;line-height:1.5;color:var(--mh-text-2)}
+.ev-bloque p{margin:0}
+.ev-cabecera{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--mh-text)}
+.ev-citas{margin:6px 0 0;padding-left:18px;font-size:12.5px;display:grid;gap:4px;overflow-wrap:anywhere}
+.ev-aviso{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:13px;color:var(--mh-text)}
+.ev-nota,.ev-verificacion{margin:0;font-size:12.5px;color:var(--mh-text-2)}
+.ev-verificacion{display:flex;gap:6px;align-items:flex-start}
+.ev-acciones{display:flex;flex-wrap:wrap;gap:8px}
+.ev-respuesta{display:grid;gap:8px;font-size:13.5px;line-height:1.5;color:var(--mh-text-2)}
+.ev-respuesta ul{margin:0;padding-left:18px;display:grid;gap:6px}
+.ev-respuesta h4{margin:4px 0 0;font-size:14px;color:var(--mh-text)}
+.ev-ref{margin-left:4px;font-size:11px;color:var(--mh-accent-text)}
+
+/* Visualizaciones técnicas por sesión (ADR-034) */
+.vt{display:grid;gap:12px;margin:12px 0}
+.vt-mapa,.vt-secuencia,.vt-estela{display:grid;gap:12px}
+.vt-silueta,.vt-crono{width:100%;max-height:420px;background:#0E0F11;border-radius:18px;border:1px solid var(--mh-card-line)}
+.vt-silueta [role=button]:focus-visible{outline:none}
+.vt-silueta [role=button]:focus-visible line,.vt-silueta [role=button]:focus-visible circle{filter:drop-shadow(0 0 4px #fff)}
+.vt-zonas{display:flex;flex-wrap:wrap;gap:8px}
+.vt-zona{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--mh-card-line);background:var(--mh-surface-2);color:var(--mh-text);font:600 13px inherit;cursor:pointer}
+.vt-zona.is-on{border-color:var(--mh-accent);box-shadow:inset 0 0 0 1px var(--mh-accent)}
+.vt-punto{width:10px;height:10px;border-radius:50%;flex:none}
+.vt-detalle{display:grid;gap:8px;padding:14px;border-radius:16px;background:var(--mh-surface-2);font-size:13.5px;line-height:1.5;color:var(--mh-text-2)}
+.vt-detalle strong{color:var(--mh-text);font-size:15px}
+.vt-detalle ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.vt-detalle li{display:grid;gap:4px;justify-items:start}
+.vt-detalle p{margin:0}
+.vt-var b{color:var(--mh-text)}
+.vt-leyenda{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;font-weight:600;color:var(--mh-text-2)}
+.vt-medidas{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.vt-medidas li{display:grid;gap:4px;justify-items:start;padding:12px 14px;border-radius:14px;background:var(--mh-surface-2);font-size:13.5px;color:var(--mh-text-2)}
+.vt-medidas li.is-falla{background:rgba(255,90,31,.12);border:1px solid rgba(255,90,31,.45)}
+.vt-medidas strong{color:var(--mh-text)}
+.vt-toggles{display:flex;flex-wrap:wrap;gap:16px;font-size:14px}
+.vt-toggles label{display:flex;align-items:center;gap:8px;min-height:44px}
+.vt .da-tabs{flex-wrap:wrap;overflow:visible}
+.vt-simple{display:grid;gap:8px}
+.vt-simple ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.vt-simple li{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.45;color:var(--mh-text)}
+.vt-simple li .vt-punto{margin-top:6px}
+.vt-simple p{margin:0;font-size:14px}
+.vt-numeros summary{cursor:pointer;font-weight:600;color:var(--mh-accent-text);min-height:32px;display:flex;align-items:center}
+.vt-numeros ul{margin-top:8px}

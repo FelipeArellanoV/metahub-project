@@ -33,6 +33,7 @@ export const GLOSARIO = {
 export const ESTADO_VARIABLE = {
   dentro_de_referencia: { tono: 'ok', texto: 'Dentro de la referencia' },
   dentro_del_error_del_metodo: { tono: 'warn', texto: 'Fuera de 2 DE, dentro del error del método' },
+  dentro_de_la_variabilidad_entre_pasos: { tono: 'warn', texto: 'Fuera de 2 DE, no confirmada por los pasos' },
   alteracion: { tono: 'bad', texto: 'Fuera de la referencia' },
   no_comparable: { tono: 'muted', texto: 'No comparable' },
   insuficiente: { tono: 'muted', texto: 'Pasos insuficientes' }
@@ -220,4 +221,15 @@ export function focoDelAtleta(analysis) {
   const g = GLOSARIO[top.variable];
   return { variable: top.variable, etiqueta: g?.nombre || top.etiqueta, simple: g?.simple || null, z: top.z, banda: top.banda,
     sentido: top.z > 0 ? 'mayor' : 'menor' };
+}
+
+const COMPARADOS = ['alteracion', 'dentro_de_referencia', 'dentro_del_error_del_metodo', 'dentro_de_la_variabilidad_entre_pasos'];
+
+/**
+ * ¿El análisis permitió juzgar la técnica? Sí, si al menos una variable se comparó con la referencia. Un trote o apoyos
+ * irregulares dejan todo «no comparable»: esa sesión no sirve de línea base ni de análisis anterior (2026-11-29).
+ */
+export function evaluable(analysis) {
+  const comp = analysis?.comparacion_referencia || analysis?.cinematica_eventos?.comparacion || {};
+  return Object.values(comp).some(v => v && COMPARADOS.includes(v.estado));
 }

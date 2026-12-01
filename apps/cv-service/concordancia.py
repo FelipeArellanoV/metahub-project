@@ -2,20 +2,23 @@
 Concordancia entre el análisis de MetaHub y la revisión de un profesional (ADR-019).
 
 Entrada: CSV con columnas  video_id, sector, metahub, profesional
-  sector      : propulsion | recobro | simetria
+  sector      : propulsion | recobro | simetria (sectores del IPT), o un objetivo de corrección de ADR-027:
+                overstriding | front_side | knee_flexion | backside | stiffness | cadence | asymmetry
   metahub     : 1 si MetaHub marcó un hallazgo en ese sector, 0 si no
   profesional : 1 si el profesional, viendo el video sin conocer la salida de MetaHub,
                 observó el problema, 0 si no
 
 Salida: acuerdo observado, kappa de Cohen, sensibilidad y especificidad por sector y global.
-Sirve para calibrar los umbrales (75/50) con datos reales, no para aprobar el método.
+Con objetivos de ADR-027 mide si el profesional, viendo el video sin la salida de MetaHub, habría pedido la misma
+corrección. Sirve para calibrar la tabla de corrección con datos reales, no para aprobar el método.
 Uso: python concordancia.py revisiones.csv
 """
 import csv
 import sys
 from collections import defaultdict
 
-SECTORES = ("propulsion", "recobro", "simetria")
+SECTORES = ("propulsion", "recobro", "simetria",
+            "overstriding", "front_side", "knee_flexion", "backside", "stiffness", "cadence", "asymmetry")
 
 
 def _bin(v):

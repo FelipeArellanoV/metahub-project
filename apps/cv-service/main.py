@@ -33,6 +33,7 @@ from mediapipe.tasks import python
 
 from eventos_zancada import analizar_zancadas
 from recomendaciones import generar_recomendaciones
+from correcciones import prescripcion_desde_plan
 from calidad_video import medidas_cuadro, evaluar_calidad_video, evaluar_datos_obtenidos
 from metrics_engine import compute_biomechanical_metrics, calculate_angle, calculate_ipt_evaluation, calculate_ipt_referenciado, classify_kinematic_sector, calcular_simetria_sesion, resumir_articulaciones
 from cinematica_eventos import analizar_cinematica_eventos
@@ -65,6 +66,9 @@ SAMPLE_VIDEO_PATH = os.path.join(os.path.dirname(__file__), "sample_sprinter_cli
 detector = None
 
 def get_detector():
+    """Detector en modo IMAGEN: cada cuadro se estima por separado, sin el filtro temporal del modo VIDEO de
+    MediaPipe, que suaviza posiciones y visibilidad y desplaza los extremos articulares y los instantes de
+    contacto (ADR-032)."""
     global detector
     if detector is None:
         if not os.path.exists(MODEL_PATH):
@@ -78,6 +82,66 @@ def get_detector():
         )
         detector = vision.PoseLandmarker.create_from_options(options)
     return detector
+
+
+# Detección de pose robusta en video de alta resolución y carrera rápida (ADR-032).
+# 1) El cuadro se reduce a MAX_LADO_DETECCION px de lado mayor solo para el detector: entregado en 4K, el
+#    detector de personas falla mucho más. Los puntos salen normalizados (0-1) y se llevan a los píxeles del
+#    video original; la calidad del video se sigue midiendo sobre el cuadro original.
+# 2) Si el detector no encuentra al atleta en el cuadro completo, se reintenta en un recorte del cuadro
+#    original centrado en su última posición (caja de los puntos ampliada RECORTE_MARGEN veces), siempre que
+#    esa posición tenga menos de RECORTE_VENTANA_S. Cada cuadro sigue estimándose por separado: el recorte solo
+#    indica dónde buscar, no mezcla ni suaviza puntos entre cuadros.
+MAX_LADO_DETECCION = int(os.getenv("MAX_LADO_DETECCION", "1920"))
+RECORTE_MARGEN = 1.6
+RECORTE_VENTANA_S = 0.25
+RECORTE_LADO_MAX = 1024
+
+
+class _PuntoPose:
+    __slots__ = ("x", "y", "visibility", "presence")
+
+    def __init__(self, x, y, visibility, presence):
+        self.x, self.y, self.visibility, self.presence = x, y, visibility, presence
+
+
+def _detectar(pose_detector, bgr: np.ndarray):
+    r = pose_detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)))
+    return r.pose_landmarks[0] if r.pose_landmarks else None
+
+
+def _reducir(img: np.ndarray, lado_max: int) -> np.ndarray:
+    alto, ancho = img.shape[:2]
+    escala = lado_max / max(alto, ancho)
+    if escala >= 1.0:
+        return img
+    return cv2.resize(img, (max(1, round(ancho * escala)), max(1, round(alto * escala))), interpolation=cv2.INTER_AREA)
+
+
+def caja_pose(lm, width: float, height: float):
+    xs = [p.x * width for p in lm]
+    ys = [p.y * height for p in lm]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
+def detectar_pose(pose_detector, frame: np.ndarray, caja_previa=None):
+    """Devuelve (puntos, por_recorte). Los puntos quedan normalizados respecto del cuadro completo."""
+    lm = _detectar(pose_detector, _reducir(frame, MAX_LADO_DETECCION))
+    if lm is not None or caja_previa is None:
+        return lm, False
+    alto, ancho = frame.shape[:2]
+    x0, y0, x1, y1 = caja_previa
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    lado = max(x1 - x0, y1 - y0) * RECORTE_MARGEN
+    ax, ay = int(max(0, cx - lado / 2)), int(max(0, cy - lado / 2))
+    bx, by = int(min(ancho, cx + lado / 2)), int(min(alto, cy + lado / 2))
+    if bx - ax < 16 or by - ay < 16:
+        return None, False
+    lmc = _detectar(pose_detector, _reducir(frame[ay:by, ax:bx], RECORTE_LADO_MAX))
+    if lmc is None:
+        return None, False
+    return [_PuntoPose((ax + p.x * (bx - ax)) / ancho, (ay + p.y * (by - ay)) / alto,
+                       getattr(p, "visibility", 0), getattr(p, "presence", 1)) for p in lmc], True
 
 
 class KeypointsPayload(BaseModel):
@@ -213,6 +277,7 @@ def draw_skeleton_on_frame(frame: np.ndarray, landmarks, metrics: Dict[str, Any]
 
 
 COLOR_ESTADO = {"alteracion": "#ff3366", "dentro_del_error_del_metodo": "#ffaa00",
+                "dentro_de_la_variabilidad_entre_pasos": "#ffaa00",
                 "dentro_de_referencia": "#00f5a0"}
 
 
@@ -230,8 +295,11 @@ def evaluaciones_por_referencia(comparacion: Dict[str, Any]):
             fortalezas.append({"type": "good", "badge": item["etiqueta"].upper(), "message": texto,
                                "color": COLOR_ESTADO[estado]})
         else:
-            badge = {"alteracion": "ALTERACIÓN", "dentro_del_error_del_metodo": "DIFERENCIA DENTRO DEL ERROR"}[estado]
+            badge = {"alteracion": "ALTERACIÓN", "dentro_del_error_del_metodo": "DIFERENCIA DENTRO DEL ERROR",
+                     "dentro_de_la_variabilidad_entre_pasos": "NO CONFIRMADA POR LOS PASOS"}[estado]
             consejo = ("Confirmar en el video y con un segundo registro antes de corregir." if estado == "alteracion"
+                       else "La media se aleja, pero los pasos varían tanto que no se puede afirmar: repetir la medición."
+                       if estado == "dentro_de_la_variabilidad_entre_pasos"
                        else "La diferencia no supera el error del método: no se atribuye al atleta.")
             anomalias.append({"type": "anomaly", "badge": f"{badge} · {item['etiqueta'].upper()}", "message": texto,
                               "advice": consejo, "color": COLOR_ESTADO[estado]})
@@ -300,6 +368,8 @@ async def process_video(
         duration_sec = round(total_frames / fps, 2) if (total_frames > 0 and fps > 0) else 0.0
 
         pose_detector = get_detector()
+        caja_previa = None        # (t, caja en píxeles) de la última pose encontrada
+        cuadros_por_recorte = 0
 
         if scan_full_video and duration_sec > 300:
             cap.release()
@@ -338,11 +408,12 @@ async def process_video(
 
             if frame_idx % effective_stride == 0:
                 time_sec = round(frame_idx / fps, 3)
-                rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_frame)
-
-                detection = pose_detector.detect(mp_image)
-                _lm_cal = detection.pose_landmarks[0] if (detection.pose_landmarks and len(detection.pose_landmarks) > 0) else None
+                vigente = caja_previa[1] if caja_previa and time_sec - caja_previa[0] <= RECORTE_VENTANA_S else None
+                _lm_det, _por_recorte = detectar_pose(pose_detector, frame, vigente)
+                if _lm_det is not None:
+                    caja_previa = (time_sec, caja_pose(_lm_det, width, height))
+                    cuadros_por_recorte += int(_por_recorte)
+                _lm_cal = _lm_det
                 medidas_calidad.append(medidas_cuadro(frame, _lm_cal, width, height))
 
                 frame_data = {
@@ -354,11 +425,11 @@ async def process_video(
                 }
 
                 sample_landmarks = None
-                if not (detection.pose_landmarks and len(detection.pose_landmarks) > 0):
+                if _lm_det is None:
                     cuadros_evento.append({"t": time_sec / factor_camara_lenta, "kp": {}})
-                if detection.pose_landmarks and len(detection.pose_landmarks) > 0:
+                if _lm_det is not None:
                     frames_with_pose += 1
-                    lm = detection.pose_landmarks[0]
+                    lm = _lm_det
                     try:
                         vis_izq.append(float(np.mean([getattr(lm[i], 'visibility', 0) for i in (23, 25, 27)])))
                         vis_der.append(float(np.mean([getattr(lm[i], 'visibility', 0) for i in (24, 26, 28)])))
@@ -522,10 +593,13 @@ async def process_video(
                 "source": "muestra_desarrollo" if video_sha256 is None else "video_subido",
                 "resolution": f"{width}x{height}",
                 "fps": round(fps, 1),
+                # Para la validación (ADR-028): con el factor se pasa del tiempo real al tiempo del archivo de video.
+                "factor_camara_lenta": factor_camara_lenta,
                 "total_video_frames": total_frames,
                 "duration_seconds": duration_sec,
                 "analyzed_frames": len(processed_frames),
                 "frames_with_pose": frames_with_pose,
+                "frames_pose_por_recorte": cuadros_por_recorte,
                 "detection_rate_pct": round((frames_with_pose / max(1, len(processed_frames))) * 100, 1),
                 "valid_frames": frames_valid,
                 "implausible_knees_dropped": implausible_dropped,
@@ -534,6 +608,13 @@ async def process_video(
                 "calidad_video": calidad_video,
                 "calidad_datos": calidad_datos
             }
+
+        # La prescripción sale del plan de corrección (sentido del error de cada hallazgo, ADR-027), no del sector
+        # con menor puntaje: un alejamiento sin corrección técnica asociada no debe prescribir ejercicios.
+        recomendaciones = generar_recomendaciones(ipt_eval, analisis_articular, video_info_resp, athlete_age)
+        prescripcion = prescripcion_desde_plan(recomendaciones)
+        ipt_eval["prescripcion_completa"] = prescripcion
+        ipt_eval["drill_prescrito"] = prescripcion["ejercicios"][0]["nombre"] if prescripcion else None
 
         return {
             "status": "success",
@@ -569,7 +650,7 @@ async def process_video(
             "analisis_articular": {**analisis_articular, "simetria_fiable": False,
                                    "nota_simetria": "Rangos por pierna según los rótulos de MediaPipe, que intercambia "
                                                     "las piernas en vista lateral: la simetría no es fiable."},
-            "recomendaciones": generar_recomendaciones(ipt_eval, analisis_articular, video_info_resp, athlete_age),
+            "recomendaciones": recomendaciones,
             "analisis_zancadas": _zancadas,
             "cinematica_eventos": cinematica,
             "ai_evaluations": {

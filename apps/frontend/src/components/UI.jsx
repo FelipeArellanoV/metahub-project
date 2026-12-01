@@ -19,6 +19,7 @@ import {
   Activity,
   AlertTriangle,
   Building2,
+  CalendarDays,
   ChevronRight,
   CircleDot,
   ClipboardList,
@@ -62,6 +63,7 @@ const coachNav = {
     ] },
     { title: 'Entrenamiento', items: [
       { label: 'Ejercicios', icon: Dumbbell, to: '/drills' },
+      { label: 'Calendario', icon: CalendarDays, to: '/calendar' },
       { label: 'Seguimiento compartido', shortLabel: 'Seguimiento', icon: Handshake, to: '/collaboration' },
       { label: 'Fichas de progreso', shortLabel: 'Fichas', icon: ClipboardList, to: '/reports' }
     ] },
@@ -82,6 +84,7 @@ const athleteNav = {
       { label: 'Comparar sesiones', shortLabel: 'Comparar', icon: GitCompare, to: '/compare' }
     ] },
     { title: 'Entrenamiento', items: [
+      { label: 'Calendario', icon: CalendarDays, to: '/calendar' },
       { label: 'Revisiones y plan', shortLabel: 'Revisiones', icon: FileText, to: '/reviews' },
       { label: 'Seguimiento', icon: Handshake, to: '/collaboration' }
     ] },
@@ -89,7 +92,7 @@ const athleteNav = {
       { label: 'Ajustes', icon: Settings, to: '/settings' }
     ] }
   ],
-  tabs: ['/portal', '/reviews', '/upload', '/evolution']
+  tabs: ['/portal', '/calendar', '/upload', '/reviews']
 };
 
 export function Layout({ children }) {

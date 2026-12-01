@@ -48,7 +48,9 @@ const limits = {
   // Subidas de video por usuario autenticado.
   upload: createLimiter({ name: 'subida', windowMs: minutes(60), max: fromEnv('RATE_UPLOAD_PER_USER', 20) }),
   // Análisis directo en el laboratorio de captura (CPU intensivo).
-  cv: createLimiter({ name: 'vision', windowMs: minutes(10), max: fromEnv('RATE_CV_PER_USER', 10) })
+  cv: createLimiter({ name: 'vision', windowMs: minutes(10), max: fromEnv('RATE_CV_PER_USER', 10) }),
+  // Consultas al asistente técnico por entrenador (cada una es una llamada a Claude con costo).
+  asistente: createLimiter({ name: 'asistente', windowMs: minutes(60), max: fromEnv('RATE_ASISTENTE_PER_USER', 30) })
 };
 
 // Limpieza periódica de ventanas vencidas para no acumular memoria.

@@ -1,0 +1,72 @@
+{
+ "version": "2026-11-29",
+ "ejercicios": {
+  "D-01": {
+   "nivel": "D",
+   "texto": "Ejercicio técnico de uso extendido. La revisión de Haugen et al. (2019) califica el entrenamiento técnico como de 'acuerdo pobre': muy pocos estudios muestran cómo lograr la mecánica óptima. Debe parecerse a la acción del sprint para transferir.",
+   "citas": [
+    "Haugen T, Seiler S, Sandbakk Ø, Tønnessen E. The training and development of elite sprint performance: an integration of scientific and best practice literature. Sports Med Open. 2019;5:44."
+   ]
+  },
+  "D-04": {
+   "nivel": "A",
+   "texto": "La pliometría mejora el sprint (metaanálisis de Sáez de Villarreal et al., 2012) y en jóvenes es el método con mayor efecto antes y alrededor del estirón (Rumpf et al., 2012). La evidencia es sobre el tiempo de sprint, no sobre el ángulo medido.",
+   "citas": [
+    "Sáez de Villarreal E, Requena B, Cronin JB. The effects of plyometric training on sprint performance: a meta-analysis. J Strength Cond Res. 2012;26(2):575-584.",
+    "Rumpf MC, Cronin JB, Pinder SD, Oliver J, Hughes M. Effect of different training methods on running sprint times in male youth. Pediatr Exerc Sci. 2012;24(2):170-186."
+   ]
+  },
+  "D-05": {
+   "nivel": "D",
+   "texto": "Ejercicio técnico de uso extendido. La revisión de Haugen et al. (2019) califica el entrenamiento técnico como de 'acuerdo pobre': muy pocos estudios muestran cómo lograr la mecánica óptima. Debe parecerse a la acción del sprint para transferir.",
+   "citas": [
+    "Haugen T, Seiler S, Sandbakk Ø, Tønnessen E. The training and development of elite sprint performance: an integration of scientific and best practice literature. Sports Med Open. 2019;5:44."
+   ]
+  },
+  "D-06": {
+   "nivel": "D",
+   "texto": "Ejercicio técnico de uso extendido. La revisión de Haugen et al. (2019) califica el entrenamiento técnico como de 'acuerdo pobre': muy pocos estudios muestran cómo lograr la mecánica óptima. Debe parecerse a la acción del sprint para transferir.",
+   "citas": [
+    "Haugen T, Seiler S, Sandbakk Ø, Tønnessen E. The training and development of elite sprint performance: an integration of scientific and best practice literature. Sports Med Open. 2019;5:44."
+   ]
+  },
+  "D-07": {
+   "nivel": "B",
+   "texto": "Cuatro semanas de pliometría aumentaron la rigidez de la pierna en niños de 12 y 15 años, no en los de 9 (Lloyd et al., 2012). Haugen et al. (2019) advierten que el trabajo de contactos muy breves exige al tendón de Aquiles: progresar con cuidado.",
+   "citas": [
+    "Lloyd RS, Oliver JL, Hughes MG, Williams CA. The effects of 4-weeks of plyometric training on reactive strength index and leg stiffness in male youths. J Strength Cond Res. 2012;26(10):2812-2819.",
+    "Sáez de Villarreal E, Requena B, Cronin JB. The effects of plyometric training on sprint performance: a meta-analysis. J Strength Cond Res. 2012;26(2):575-584."
+   ]
+  },
+  "D-08": {
+   "nivel": "D",
+   "texto": "Ejercicio técnico de uso extendido. La revisión de Haugen et al. (2019) califica el entrenamiento técnico como de 'acuerdo pobre': muy pocos estudios muestran cómo lograr la mecánica óptima. Debe parecerse a la acción del sprint para transferir.",
+   "citas": [
+    "Haugen T, Seiler S, Sandbakk Ø, Tønnessen E. The training and development of elite sprint performance: an integration of scientific and best practice literature. Sports Med Open. 2019;5:44."
+   ]
+  },
+  "D-10": {
+   "nivel": "C",
+   "texto": "La fuerza del tren inferior se asocia con mejoras del sprint (metaanálisis de Seitz et al., 2014; su correlación principal fue cuestionada por motivos estadísticos). El empuje en pared es un ejercicio técnico de aceleración sin estudio propio.",
+   "citas": [
+    "Seitz LB, Reyes A, Tran TT, Saez de Villarreal E, Haff GG. Increases in lower-body strength transfer positively to sprint performance: a systematic review with meta-analysis. Sports Med. 2014;44(12):1693-1702.",
+    "Hunter JP, Marshall RN, McNair PJ. Relationships between ground reaction force impulse and kinematics of sprint-running acceleration. J Appl Biomech. 2005;21(1):31-43."
+   ]
+  },
+  "D-11": {
+   "nivel": "D",
+   "texto": "Ejercicio técnico de uso extendido. La revisión de Haugen et al. (2019) califica el entrenamiento técnico como de 'acuerdo pobre': muy pocos estudios muestran cómo lograr la mecánica óptima. Debe parecerse a la acción del sprint para transferir.",
+   "citas": [
+    "Haugen T, Seiler S, Sandbakk Ø, Tønnessen E. The training and development of elite sprint performance: an integration of scientific and best practice literature. Sports Med Open. 2019;5:44."
+   ]
+  },
+  "D-12": {
+   "nivel": "A",
+   "texto": "El nórdico de isquiosurales redujo las lesiones de isquiosurales en un ensayo aleatorizado con futbolistas adultos (van der Horst et al., 2015). Es prevención: no corrige la técnica.",
+   "citas": [
+    "van der Horst N, Smits DW, Petersen J, Goedhart EA, Backx FJ. The preventive effect of the Nordic hamstring exercise on hamstring injuries in amateur soccer players: a randomized controlled trial. Am J Sports Med. 2015.",
+    "Chumanov ES, Heiderscheit BC, Thelen DG. Hamstring musculotendon dynamics during stance and swing phases of high-speed running. Med Sci Sports Exerc. 2011;43(3):525-532."
+   ]
+  }
+ }
+}

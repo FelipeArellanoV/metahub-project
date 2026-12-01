@@ -114,3 +114,8 @@ jobs:
         run: |
           cd apps/cv-service
           python test_integration.py
+      - name: Run validation tooling tests (ICC, SEM/MDC, Bland-Altman; ADR-028)
+        run: |
+          pip install scipy pytest
+          cd analysis
+          python -m pytest -q

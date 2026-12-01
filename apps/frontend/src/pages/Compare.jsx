@@ -260,12 +260,14 @@ export default function Compare() {
           <motion.section variants={cardVariants} className="mh-compare-hero" aria-label="IPT antes y después">
             <div className="mh-compare-side">
               <span className="mh-kicker is-muted">Antes · {sA.date}</span>
-              <span className="mh-compare-score is-before">{formatearMetrica(sA.ipt, 1)}</span>
+              <span className="mh-compare-score is-before">{Number.isFinite(sA.ipt) ? formatearMetrica(sA.ipt, 1) : '—'}</span>
+              {!Number.isFinite(sA.ipt) && <small className="mh-compare-noipt">Sin IPT en esta sesión</small>}
             </div>
             <span className="mh-compare-arrow" aria-hidden="true">→</span>
             <div className="mh-compare-side">
               <span className="mh-kicker">Después · {sB.date}</span>
-              <span className="mh-compare-score">{formatearMetrica(sB.ipt, 1)}</span>
+              <span className="mh-compare-score">{Number.isFinite(sB.ipt) ? formatearMetrica(sB.ipt, 1) : '—'}</span>
+              {!Number.isFinite(sB.ipt) && <small className="mh-compare-noipt">Sin IPT en esta sesión</small>}
             </div>
             {iptDiff != null && (
               <span className={'mh-chip ' + (iptDiff >= 0 ? 'ok' : 'bad')}>{iptDiff >= 0 ? '+' : ''}{iptDiff.toFixed(1)} IPT</span>

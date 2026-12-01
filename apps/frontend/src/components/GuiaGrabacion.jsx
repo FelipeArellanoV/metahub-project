@@ -28,6 +28,7 @@ export default function GuiaGrabacion({abierta=false}){
     <li><b>A máxima velocidad</b>: la zona filmada debe estar después de la aceleración (por ejemplo, entre 30 y 50 m en un 60 m).</li>
     <li><b>Cuerpo completo</b> de pies a cabeza en todo el tramo, con buena luz y ropa que contraste con el fondo.</li>
     <li><b>Una pasada por video</b>, sin otros corredores cruzando el cuadro.</li>
+    <li><b>Formato compatible</b>: desactiva «video de alta eficiencia» (HEVC) en la cámara, o elige «Más compatible» en iPhone. El análisis funciona igual, pero algunos navegadores no pueden reproducir HEVC al revisar o comparar.</li>
    </ol>
   </div>
  </details>;

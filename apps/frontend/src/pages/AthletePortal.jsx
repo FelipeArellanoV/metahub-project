@@ -16,13 +16,63 @@ import { Link } from 'react-router-dom';
 import { Layout, PageHeader } from '../components/UI.jsx';
 import api from '../services/api.js';
 import { Skeleton, cardVariants, motion } from '../components/Motion.jsx';
-import { resumenDeAnalisis } from '../services/analisisSesion.js';
-import { bandaDeEdad, dosisPara, ejerciciosParaHallazgos } from '../services/catalogoEjercicios.js';
+import { resumenDeAnalisis, seguimientoDeFallas } from '../services/analisisSesion.js';
+import { bandaDeEdad, dosisPara, ejerciciosParaHallazgos, sinCorreccionPorSentido } from '../services/catalogoEjercicios.js';
 import { EvolucionIpt, PerfilIpt } from '../components/GraficosIpt.jsx';
-import { DatosSprint, FocoAtleta } from '../components/DetalleAnalisis.jsx';
+import { DatosSprint } from '../components/DetalleAnalisis.jsx';
 import { resumenPerfil } from '../components/PerfilDeportivo.jsx';
-import { datosSprint, focoDelAtleta } from '../services/detalleAnalisis.js';
+import { datosSprint } from '../services/detalleAnalisis.js';
 import { perfilDeAnalisis, serieEvolucion } from '../services/informeIpt.js';
+import { ChipCarga, LineaBase, RegistroCarga } from '../components/SeguimientoAtleta.jsx';
+import HistoriaTecnica from '../components/HistoriaTecnica.jsx';
+import { MapaCuerpo } from '../components/VisualizacionesTecnicas.jsx';
+import { zonasCuerpo } from '../services/visualizaciones.js';
+import { evaluable } from '../services/detalleAnalisis.js';
+import useCollaboration from '../hooks/useCollaboration.js';
+import { SemanaPlan } from '../components/CalendarioPlan.jsx';
+
+/**
+ * Entrenamiento de hoy: los ejercicios que asignó el entrenador, para marcarlos como hechos (misma API que
+ * Seguimiento). Sin ejercicios asignados, muestra los sugeridos por el análisis y que se los pida a su profe.
+ */
+function EntrenamientoHoy({ sugeridos, banda }) {
+  const { data, error, busy, stale, save } = useCollaboration(null, true);
+  const tareas = data?.tasks || [];
+  const pendientes = tareas.filter(t => !t.done)
+    .sort((a, b) => (a.due_at ? new Date(a.due_at) : Infinity) - (b.due_at ? new Date(b.due_at) : Infinity));
+  const hechas = tareas.filter(t => t.done);
+  const vence = d => d && new Date(d).toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short' });
+  const pct = tareas.length ? Math.round(hechas.length / tareas.length * 100) : 0;
+  if (!data && !error) return <p className="mh-empty-line" role="status">Cargando tus ejercicios…</p>;
+  return <div className="mh-hoy">
+    {error && <p role="alert" className="da-empty">{error}</p>}
+    {tareas.length > 0 && <>
+      <div className="mh-hoy-avance">
+        <strong>{hechas.length} de {tareas.length} hechos</strong>
+        <div className="mh-xp" role="progressbar" aria-label="Ejercicios hechos" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <span className="mh-xp-fill" style={{ transform: `scaleX(${pct / 100})` }} />
+        </div>
+      </div>
+      {pendientes.length ? <ul className="mh-hoy-lista">{pendientes.map(t => <li key={t.id}>
+        <label>
+          <input type="checkbox" checked={false} disabled={busy || stale} onChange={() => save('tasks', t.id, { done: true, version: t.version })} />
+          <span><strong>{t.title}</strong>{t.details && <small>{t.details}</small>}
+            {t.due_at && <small className={new Date(t.due_at) < new Date() ? 'is-late' : ''}>Para el {vence(t.due_at)}</small>}</span>
+        </label>
+      </li>)}</ul> : <p className="mh-notice ok"><span><strong>¡Todo hecho!</strong> Completaste los ejercicios que te asignó tu profe.</span></p>}
+      {hechas.length > 0 && <details className="mh-hoy-hechas"><summary>Hechos ({hechas.length})</summary>
+        <ul className="mh-hoy-lista">{hechas.slice(0, 10).map(t => <li key={t.id} className="is-done"><label>
+          <input type="checkbox" checked disabled={busy || stale} onChange={() => save('tasks', t.id, { done: false, version: t.version })} />
+          <span><strong>{t.title}</strong></span></label></li>)}</ul></details>}
+    </>}
+    {!tareas.length && <>
+      <p className="mh-block-note">Tu profe todavía no te asigna ejercicios. Estos son los que sugiere tu último video: pídele que te los asigne.</p>
+      {sugeridos.length ? <ol className="mh-drills">{sugeridos.slice(0, 3).map(d => <li key={d.id}>
+        <strong>{d.name}</strong><span className="mh-drill-dose">{dosisPara(d, banda)}</span>{d.cues && <small>{d.cues}</small>}
+      </li>)}</ol> : <p className="mh-empty-line">Sube un video evaluable para recibir ejercicios sugeridos.</p>}
+    </>}
+  </div>;
+}
 
 /** Ícono de cada medalla que entrega la API (progress.medals[].id). */
 const MEDAL_ICONS = {
@@ -70,6 +120,7 @@ export default function AthletePortal() {
   const ultimo = latestAnalysis ? resumenDeAnalisis({ analysis: latestAnalysis }) : null;
   const hallazgos = ultimo ? ultimo.hallazgos : [];
   const ejercicios = ejerciciosParaHallazgos(hallazgos);
+  const seguimiento = seguimientoDeFallas(latestAnalysis, portalData?.previousAnalysis);
   const banda = bandaDeEdad(athlete?.age);
 
   if (loading) {
@@ -128,6 +179,25 @@ export default function AthletePortal() {
       />
 
       <div className="mh-portal">
+        <motion.section variants={cardVariants} className="mh-block mh-block-plan" aria-labelledby="mh-semana">
+          <div className="mh-block-head"><h2 id="mh-semana" className="mh-block-title">Tu semana</h2></div>
+          <SemanaPlan />
+        </motion.section>
+
+        <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-tecnica">
+          <div className="mh-block-head"><h2 id="mh-tecnica" className="mh-block-title">Tu técnica en el último video</h2></div>
+          {latestAnalysis && evaluable(latestAnalysis) && zonasCuerpo(latestAnalysis)
+            ? <><p className="mh-block-note">Toca una zona para ver qué significa y qué hacer.</p><MapaCuerpo analysis={latestAnalysis} simple /></>
+            : <p className="mh-empty-line">{!latestAnalysis ? 'Sube un video de tu carrera y aquí verás tu técnica.'
+              : (latestAnalysis.recomendaciones?.mensaje || latestAnalysis.recomendaciones?.motivo_no_disponible
+                || 'Tu último video no permitió medir tu técnica. Revisa la guía de grabación y vuelve a intentarlo.')}</p>}
+        </motion.section>
+
+        <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-hoy">
+          <div className="mh-block-head"><h2 id="mh-hoy" className="mh-block-title">Tu entrenamiento</h2></div>
+          <EntrenamientoHoy sugeridos={ejercicios} banda={banda} />
+        </motion.section>
+
         <motion.section variants={cardVariants} className="mh-gauge-card" aria-label="Tu índice de técnica">
           {latestIpt != null ? <>
             <svg viewBox="0 0 200 112" className="mh-gauge" role="img" aria-label={`IPT ${latestIpt} de 100`}>
@@ -157,12 +227,6 @@ export default function AthletePortal() {
           {progress?.label && <li><Flame size={16} aria-hidden="true" />{progress.label} · {progress.xp || 0} XP</li>}
         </motion.ul>
 
-        {focoDelAtleta(latestAnalysis) && (
-          <motion.section variants={cardVariants} aria-label="Tu foco">
-            <FocoAtleta analysis={latestAnalysis} />
-          </motion.section>
-        )}
-
         {datosSprint(latestAnalysis) && (
           <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-ritmo">
             <div className="mh-block-head"><h2 id="mh-ritmo" className="mh-block-title">Tu ritmo en el último video</h2></div>
@@ -176,8 +240,10 @@ export default function AthletePortal() {
               <h2 id="mh-perfil" className="mh-block-title">Qué explica tu IPT</h2>
               <Link to="/informe" className="mh-link">Informe PDF</Link>
             </div>
-            <p className="mh-block-note">Cuánto se aleja cada variable de los velocistas de referencia. Arriba, la que más pesa.</p>
-            <PerfilIpt perfil={perfilDeAnalisis(latestAnalysis)} compacto />
+            <details className="vt-numeros"><summary>Ver los números de tu análisis</summary>
+              <p className="mh-block-note">Cuánto se aleja cada variable de los velocistas de referencia, en desviaciones estándar (DE). Arriba, la que más pesa.</p>
+              <PerfilIpt perfil={perfilDeAnalisis(latestAnalysis)} compacto />
+            </details>
           </motion.section>
         )}
 
@@ -188,6 +254,29 @@ export default function AthletePortal() {
               <Link to="/evolution" className="mh-link">Ver más</Link>
             </div>
             <EvolucionIpt {...serieEvolucion(sessions)} />
+          </motion.section>
+        )}
+
+        {portalData?.baselineSession && latestAnalysis && (
+          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-base">
+            <div className="mh-block-head"><h2 id="mh-base" className="mh-block-title">Desde tu primera evaluación</h2></div>
+            <LineaBase simple sessions={[portalData.baselineSession,
+              { id: (sessions.find(x => x.analizada) || {}).id ?? 'actual', sessionDate: (sessions.find(x => x.analizada) || {}).sessionDate || new Date().toISOString(), analysis: latestAnalysis }]} />
+          </motion.section>
+        )}
+
+        {sessions.some(s => s.historia) && (
+          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-historia">
+            <div className="mh-block-head"><h2 id="mh-historia" className="mh-block-title">Tu historia técnica</h2></div>
+            <HistoriaTecnica simple sessions={sessions.filter(s => s.historia).map(s => ({ id: s.id, sessionDate: s.sessionDate, analysis: s.historia }))} />
+          </motion.section>
+        )}
+
+        {sessions[0] && (
+          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-carga">
+            <div className="mh-block-head"><h2 id="mh-carga" className="mh-block-title">¿Cómo te fue en tu última sesión?</h2></div>
+            <RegistroCarga key={sessions[0].id} sessionId={sessions[0].id} carga={sessions[0].carga} editable titulo={'Sesión del ' + fecha(sessions[0].sessionDate)}
+              onSaved={carga => setPortalData(d => d && { ...d, sessions: d.sessions.map(x => x.id === sessions[0].id ? { ...x, carga } : x) })} />
           </motion.section>
         )}
 
@@ -205,8 +294,11 @@ export default function AthletePortal() {
                       <strong>{fecha(s.sessionDate)}</strong>
                       <small>{s.sectorPrioritario ? 'A trabajar: ' + s.sectorPrioritario.replace(/^Sector \d+:\s*/, '')
                         : s.analizada && s.iptScore == null ? 'Sin IPT: revisa el motivo'
-                        : s.analizada ? 'Sesión #' + (sessions.length - idx) : 'En análisis o sin video'}</small>
+                        : s.analizada ? 'Sesión #' + (sessions.length - idx)
+                        : s.estadoVideo === 'failed' ? 'El análisis del video falló: vuelve a grabar'
+                        : s.estadoVideo === 'queued' || s.estadoVideo === 'processing' ? 'En análisis' : 'Sin video'}</small>
                     </span>
+                    <ChipCarga carga={s.carga} />
                     <span className={'mh-list-score' + (idx > 0 ? ' is-past' : '')}>{s.iptScore != null ? s.iptScore : '—'}</span>
                   </Link>
                 </li>
@@ -221,9 +313,16 @@ export default function AthletePortal() {
             <Link to="/collaboration" className="mh-link">Seguimiento</Link>
           </div>
           <p className="mh-block-note">Sale de tu último análisis, igual que lo ve tu entrenador. Él te asigna los ejercicios en Seguimiento.</p>
+          {seguimiento?.corregidas?.length > 0 && (
+            <p className="mh-notice ok"><span><strong>¡Corregiste algo!</strong> {seguimiento.corregidas.map(c => c.titulo.replace(' fuera del rango de referencia', '')).join(' · ')}: ahora está dentro de la referencia.</span></p>
+          )}
           {hallazgos.length > 0 && (
             <ul className="mh-findings">
-              {hallazgos.map(h => <li key={h.id}><strong>{h.titulo}</strong>{h.interpretacion && <small>{h.interpretacion}</small>}</li>)}
+              {hallazgos.map(h => <li key={h.id}><strong>{h.titulo}</strong>{h.interpretacion && <small>{h.interpretacion}</small>}
+                {seguimiento?.porHallazgo?.[h.id]?.lectura && <small className={'mh-finding-trend is-' + seguimiento.porHallazgo[h.id].lectura.tono}>
+                  <b>Desde tu sesión anterior:</b> {seguimiento.porHallazgo[h.id].lectura.texto.toLowerCase()}</small>}
+                {h.correccion ? <small className="mh-finding-fix"><b>Qué corregir:</b> {h.correccion.que_corregir}</small>
+                  : h.sin_correccion && <small>{h.sin_correccion}</small>}</li>)}
             </ul>
           )}
           {ejercicios.length ? (
@@ -234,10 +333,12 @@ export default function AthletePortal() {
                   <strong>{drill.name}</strong>
                   <span className="mh-drill-dose">{dosisPara(drill, banda)}</span>
                   {drill.cues && <small>{drill.cues}</small>}
+                  <small className="mh-drill-origin"><b>Para:</b> {drill.respondeA.map(h => h.titulo).join(' · ')}</small>
                 </li>
               ))}
             </ol>
           ) : <p className="mh-empty-line">{!ultimo ? 'Aún no tienes un análisis.'
+            : sinCorreccionPorSentido(hallazgos) ? 'Tu último análisis es de una versión anterior. Pídele a tu entrenador que lo vuelva a analizar.'
             : ultimo.recomendaciones && !ultimo.recomendaciones.disponible
               ? (ultimo.recomendaciones.motivo_no_disponible || 'Tu último análisis no permite sugerir ejercicios.')
               : (ultimo.recomendaciones?.mensaje || 'Tu último análisis no encontró variables fuera de la referencia.')}</p>}

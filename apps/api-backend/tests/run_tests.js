@@ -293,6 +293,8 @@ async function runTests() {
       status: 'success',
       video_info: { duration_seconds: 3, fps: 30, detection_rate_pct: 100, filename: 'x.mp4' },
       summary_metrics: { avg_symmetry_score: symmetry },
+      // Al menos una variable comparada con la referencia: el análisis es evaluable (sirve de análisis anterior).
+      cinematica_eventos: { comparacion: { rodilla_contacto: { estado: 'dentro_de_referencia', valor: 160, z: 0.4 } } },
       ipt_evaluation: {
         ipt_score: ipt,
         categoria: 'En Perfeccionamiento',
@@ -402,6 +404,13 @@ async function runTests() {
     assert.strictEqual(portal.statusCode, 200);
     assert.strictEqual(portal.body.latestAnalysis.ipt_score, 79.84);
     assert.strictEqual(portal.body.latestAnalysis.frames, undefined, 'No se deben persistir los cuadros');
+    assert.strictEqual(portal.body.previousAnalysis, null, 'Con un solo análisis no hay seguimiento de fallas');
+
+    // Con un segundo análisis, el anterior de la misma versión llega para el seguimiento de fallas (ADR-027).
+    await makeRequest(app, 'POST', '/api/sessions', bearer(coach), { athleteId: ath.body.athlete.id, analysis: fakeCvResult(85.1) });
+    const portal2 = await makeRequest(app, 'GET', '/api/portal/me', bearer(athTok));
+    assert.strictEqual(portal2.body.latestAnalysis.ipt_score, 85.1);
+    assert.strictEqual(portal2.body.previousAnalysis.ipt_score, 79.84);
   });
 
   await test('Prueba 16: Cada atleta ve únicamente sus propios datos en el portal', async () => {

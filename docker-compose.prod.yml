@@ -86,6 +86,7 @@ services:
       RETENTION_DAYS: ${RETENTION_DAYS:?Defina RETENTION_DAYS (plazo de conservación de videos, en días)}
       VIDEO_QUEUE_CONCURRENCY: ${VIDEO_QUEUE_CONCURRENCY:-1}
       ALLOW_DEMO_SEED: "false"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       - athlete_videos:/app/uploads
     healthcheck:

@@ -508,9 +508,8 @@ FASES_IPT = {
 }
 NOMBRE_FASE = {"propulsion": "Despegue (propulsión)", "recobro": "Recobro", "contacto": "Contacto",
                "simetria": "Simetría entre pasos"}
-PLAN_FASE = {"propulsion": "Sector 1: Propulsión", "recobro": "Sector 2: Recobro",
-             "contacto": "Sector 3: Simetría / Contacto", "simetria": "Sector 3: Simetría / Contacto"}
-ESTADOS_COMPARABLES = ("dentro_de_referencia", "dentro_del_error_del_metodo", "alteracion")
+ESTADOS_COMPARABLES = ("dentro_de_referencia", "dentro_del_error_del_metodo",
+                       "dentro_de_la_variabilidad_entre_pasos", "alteracion")
 BOOTSTRAP_REPETICIONES = 1000
 
 
@@ -605,12 +604,6 @@ def calculate_ipt_referenciado(comparacion: Dict[str, Any], pasos: List[Dict[str
     sectores = {"propulsion": fase("propulsion"), "recobro": fase("recobro"), "contacto": fase("contacto")}
     evaluados = {k: v for k, v in sectores.items() if v["score"] is not None}
     menor = min(evaluados, key=lambda k: evaluados[k]["score"])
-    peor = perfil[0]
-    plan = PLANES_ENTRENAMIENTO[PLAN_FASE[menor]]
-    causa = ("Hipótesis a verificar por el entrenador: " +
-             f"{peor['etiqueta'].lower()} ({peor['valor']}) se aleja {abs(peor['z']):.1f} DE de la referencia "
-             f"({peor['referencia']}). La medición 2D, el error del método y la edad del atleta pueden explicar "
-             "parte de la diferencia.")
     return {
         **base,
         "ipt_score": ipt,
@@ -628,10 +621,10 @@ def calculate_ipt_referenciado(comparacion: Dict[str, Any], pasos: List[Dict[str
             "simetria_bilateral": simetria,
         },
         "sector_prioritario": NOMBRE_FASE[menor],
-        "drill_prescrito": plan["ejercicios"][0]["nombre"] if plan.get("ejercicios") else None,
-        "prescripcion_completa": {"sector": NOMBRE_FASE[menor], "causa_biomecanica": causa,
-                                  "cue_verbal": plan["cue_verbal"], "ejercicios": plan["ejercicios"],
-                                  "error_evitar": plan["error_evitar"]},
+        # La prescripción la arma el plan de corrección según el sentido de cada error (correcciones.py, ADR-027),
+        # una vez aplicados los filtros de confianza de recomendaciones.py.
+        "drill_prescrito": None,
+        "prescripcion_completa": None,
         "interpretacion": ("100 = igual a la media de los velocistas de referencia. Cada 10 puntos menos equivalen "
                            "a 1 DE de alejamiento promedio. Un cambio entre sesiones solo es real si sus "
                            "intervalos de confianza no se superponen."),

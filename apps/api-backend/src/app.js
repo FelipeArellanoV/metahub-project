@@ -211,10 +211,77 @@ async function dispatch(req, res) {
     return verifyToken(req, res, () => collaborationController.handle(req, res));
   }
 
+  // Plan de entrenamiento con calendario (ADR-035): el servicio valida rol y propiedad en cada operación.
+  if (url === '/api/plan' || url.startsWith('/api/plan/')) {
+    return verifyToken(req, res, async () => {
+      res.setHeader('Cache-Control', 'no-store');
+      const plan = require('./services/planEntrenamiento');
+      try {
+        const q = new URL(req.url, 'http://localhost').searchParams;
+        const item = url.match(/^\/api\/plan\/actividades\/([a-zA-Z0-9-]{1,80})$/);
+        const cancelar = url.match(/^\/api\/plan\/([a-zA-Z0-9-]{1,80})\/cancelar$/);
+        if (method === 'GET' && url === '/api/plan') {
+          return res.json(await plan.listar(req.user, q.has('athleteId') ? q.get('athleteId') : undefined));
+        }
+        if (method === 'POST' && url === '/api/plan') return res.status(201).json(await plan.crear(req.user, req.body));
+        if (method === 'PUT' && item) return res.json(await plan.marcar(req.user, item[1], req.body));
+        if (method === 'POST' && cancelar) return res.json(await plan.cancelar(req.user, cancelar[1]));
+        return res.status(404).json({ error: 'Recurso no encontrado.' });
+      } catch (err) {
+        const status = err.statusCode || 500;
+        if (status === 500) console.error('plan de entrenamiento:', err.code || err.message);
+        return res.status(status).json({ error: status === 500
+          ? 'No fue posible consultar o guardar el plan. Verifica la migración 011 y la conexión a la base de datos.' : err.message });
+      }
+    });
+  }
+
   // Rutas protegidas - Portal del Atleta (solo rol 'atleta'; datos propios segun el JWT)
   if (method === 'GET' && url === '/api/portal/me') {
     return verifyToken(req, res, () => {
       return requireRole(['atleta'])(req, res, () => portalController.getMyPortal(req, res));
+    });
+  }
+
+  // Carga percibida de una sesión (ADR-030): el entrenador responsable o el propio atleta.
+  const cargaMatch = url.match(/^\/api\/sessions\/(\d+)\/carga$/);
+  if (cargaMatch) {
+    return verifyToken(req, res, () => {
+      return requireRole(['entrenador', 'atleta'])(req, res, async () => {
+        if (method !== 'PUT') {
+          res.statusCode = 405;
+          return res.json({ error: 'Método HTTP no permitido.' });
+        }
+        try {
+          return res.json(await require('./services/cargaSesion').guardar(req.user, cargaMatch[1], req.body));
+        } catch (err) {
+          res.statusCode = err.statusCode || 500;
+          if (!err.statusCode) console.error('carga de sesión:', err.message);
+          return res.json({ error: err.statusCode ? err.message : 'No se pudo guardar la carga de la sesión.' });
+        }
+      });
+    });
+  }
+
+  // Asistente técnico (ADR-033): solo el entrenador responsable, sobre el análisis guardado de la sesión.
+  const asistenteMatch = url.match(/^\/api\/sessions\/(\d+)\/asistente$/);
+  if (asistenteMatch) {
+    return verifyToken(req, res, () => {
+      return requireRole(['entrenador'])(req, res, async () => {
+        if (method !== 'POST') {
+          res.statusCode = 405;
+          return res.json({ error: 'Método HTTP no permitido.' });
+        }
+        const limited = limits.asistente.hit('usuario:' + req.user.id);
+        if (!limited.allowed) return reject(res, limited, 'Has alcanzado el máximo de consultas al asistente por hora.');
+        try {
+          return res.json(await require('./services/asistente').responder(req.user, asistenteMatch[1], req.body));
+        } catch (err) {
+          res.statusCode = err.statusCode || 500;
+          if (!err.statusCode) console.error('asistente:', err.message);
+          return res.json({ error: err.statusCode ? err.message : 'El asistente no está disponible.' });
+        }
+      });
     });
   }
 
@@ -295,7 +362,8 @@ async function dispatch(req, res) {
 const GENERIC_5XX = new Set([
   'Error interno del servidor.',
   'Error interno del servidor. Intenta nuevamente en unos minutos.',
-  'La carga de videos requiere PostgreSQL.'
+  'La carga de videos requiere PostgreSQL.',
+  ...Object.values(require('./services/asistente').MENSAJES)
 ]);
 
 module.exports = app;
