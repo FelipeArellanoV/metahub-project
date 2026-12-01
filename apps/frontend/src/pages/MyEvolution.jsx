@@ -7,6 +7,7 @@ import {EvolucionIpt} from '../components/GraficosIpt.jsx';
 import {serieEvolucion} from '../services/informeIpt.js';
 import {compararProgreso,resumenPersonal} from '../services/progresoPersonal.js';
 import {Activity,CalendarDays,CheckCircle2,TrendingUp} from 'lucide-react';
+import EvolucionMetricas from '../components/EvolucionMetricas.jsx';
 const date=v=>new Date(v).toLocaleString('es-CL');
 const score=v=>v==null?'Sin análisis':v+' pts';
 export default function MyEvolution(){
@@ -40,6 +41,7 @@ export default function MyEvolution(){
  {sessions.some(s=>s.analizada)&&<Link className="secondary-button ipt-report-link" to="/informe">Informe PDF</Link>}</div>
  <EvolucionIpt {...serieEvolucion(sessions)}/>
  </motion.section>
+ <EvolucionMetricas sessions={sessions}/>
  <motion.section variants={cardVariants} className="panel-card progreso-comparacion"><span className="eyebrow">COMPARA TUS SESIONES</span><h2>Tu progreso, paso a paso</h2>
  <p>Elige dos sesiones de {portal.athlete.name} para ver la diferencia entre sus puntajes. Entrenador: {portal.athlete.trainerName||'Asignado en tu ficha'}.</p>
  {sessions.length<2?<p>Necesitas al menos dos sesiones para comparar tu evolución.</p>:<>

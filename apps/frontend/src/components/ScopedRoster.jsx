@@ -12,6 +12,7 @@ import {CalidadToma,DatosSprint,DetalleSesion,PerfilComparado,ResumenAtleta,Tabl
 import {calidadToma,datosSprint} from '../services/detalleAnalisis.js';
 import PerfilDeportivo from './PerfilDeportivo.jsx';
 import {perfilDeAnalisis,serieEvolucion} from '../services/informeIpt.js';
+import EvolucionMetricas from './EvolucionMetricas.jsx';
 
 const titles={home:'Inicio',compare:'Comparación de sesiones',priority:'Prioridad de apoyo',reports:'Ficha de progreso',sessions:'Sesiones',club:'Atletas del club'};
 const date=v=>new Date(v).toLocaleString('es-CL');
@@ -210,6 +211,7 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
      {current&&<motion.div className="mh-home-charts" variants={staggerVariants(0.06)} initial="initial" animate="animate">
       <PanelPerfil ficha={current} resumen={resumen}/>
       <PanelEvolucion ficha={current}/>
+      <EvolucionMetricas sessions={current.sessions}/>
       <PanelSprint resumen={resumen}/>
      </motion.div>}
      {(()=>{const t=totalesEquipo(athletes);return <section className="mh-mini-stats mh-team-stats" aria-label="Resumen del equipo">
@@ -322,6 +324,7 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
       </>}
      </motion.section>}
      {(mode==='reports'||mode==='sessions')&&<PanelEvolucion ficha={current}/>}
+     {(mode==='reports'||mode==='sessions')&&<EvolucionMetricas sessions={current.sessions}/>}
      <motion.section variants={cardVariants} className="panel-card">
       <div className="panel-heading"><div><span className="eyebrow">EVOLUCIÓN REGISTRADA</span><h2>{mode==='sessions'?'Sesiones de pista':'Historial de evaluaciones'}</h2></div><CalendarDays size={24} className="panel-icon"/></div>
       {!sessions.length && <div className="empty-card"><p>Este atleta aún no tiene sesiones registradas.</p></div>}

@@ -17,6 +17,7 @@
 const dbRepository = require('../db/repository');
 const { computeProgress } = require('../services/progress');
 const { obtener: obtenerPerfil } = require('../services/perfilDeportivo');
+const { metricasEvolucion } = require('../services/metricasEvolucion');
 
 /** Versión principal del IPT de un análisis ("3.0-perfil" → 3); los análisis sin versión son la 1. */
 function versionIpt(analysis) {
@@ -64,6 +65,7 @@ async function getMyPortal(req, res) {
         badge: s.analysis ? s.analysis.badge || null : null,
         // Para el gráfico de evolución (ADR-025): solo el IPT v3 es comparable entre sesiones.
         iptVersion: versionIpt(s.analysis),
+        metricasEvolucion: metricasEvolucion(s.analysis),
         ic95: s.analysis && Array.isArray(s.analysis.ic95) && s.analysis.ic95.length === 2 ? s.analysis.ic95 : null,
         provisional: Boolean(s.analysis && s.analysis.provisional)
       })),
