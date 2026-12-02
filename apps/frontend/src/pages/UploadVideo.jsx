@@ -99,7 +99,7 @@ export default function UploadVideo(){
    });
    const state=normalizeStatus(saved.status);
    setMessage(state==='completed'?'Este video ya estaba analizado; no se duplicó.':
-    'Video guardado y en cola. El análisis sigue en segundo plano: puedes subir otro o seguir usando MetaHub.');
+    'Video guardado y en cola. El análisis sigue en segundo plano: puedes subir otro o seguir usando VeloPist.');
    setFile(null);uploadId.current='';setDuration(null);
    await load().catch(()=>{});
   }catch(e){

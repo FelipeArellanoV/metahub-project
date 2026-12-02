@@ -15,13 +15,13 @@ export default function Privacidad(){
   return()=>{vivo=false;};
  },[]);
  const conectado=Boolean(localStorage.getItem('metahub_token'));
- const responsable=info?.responsable||'la institución que administra esta instalación de MetaHub';
+ const responsable=info?.responsable||'la institución que administra esta instalación de VeloPist';
  return <div className="pv-page"><main className="pv">
   <Link to={conectado?'/settings':'/login'} className="pv-back"><ArrowLeft size={18} aria-hidden="true"/>{conectado?'Volver a Ajustes':'Volver al inicio de sesión'}</Link>
   <header className="pv-head">
    <span className="pv-icon" aria-hidden="true"><ShieldCheck size={26}/></span>
    <h1>Privacidad y datos</h1>
-   <p>Qué datos guarda MetaHub, para qué, quién los ve, cuánto tiempo se conservan y cómo se eliminan.</p>
+   <p>Qué datos guarda VeloPist, para qué, quién los ve, cuánto tiempo se conservan y cómo se eliminan.</p>
   </header>
 
   <section>
@@ -70,7 +70,7 @@ export default function Privacidad(){
 
   <section>
    <h2>Servicios externos</h2>
-   <p>El análisis de video se hace en el servidor de MetaHub. Los videos no se envían a otras empresas.</p>
+   <p>El análisis de video se hace en el servidor de VeloPist. Los videos no se envían a otras empresas.</p>
    {info?.asistenteIA?<p>El entrenador puede pedir una explicación del análisis a un asistente de inteligencia artificial (Claude, de Anthropic). A ese servicio solo se envían las fallas detectadas y el plan de ejercicios, <b>sin nombres, fechas, correos, videos ni otros datos que identifiquen al atleta</b>.</p>
     :<p>Esta instalación no usa servicios de inteligencia artificial externos.</p>}
   </section>
@@ -82,7 +82,7 @@ export default function Privacidad(){
 
   <section>
    <h2>Sobre los resultados</h2>
-   <p>MetaHub es una herramienta de apoyo al entrenador. Sus resultados no son un diagnóstico médico ni una prescripción clínica, y el índice técnico todavía está en validación.</p>
+   <p>VeloPist es una herramienta de apoyo al entrenador. Sus resultados no son un diagnóstico médico ni una prescripción clínica, y el índice técnico todavía está en validación.</p>
   </section>
  </main></div>;
 }

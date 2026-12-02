@@ -1,6 +1,6 @@
-# App Android de MetaHub (sin Play Store)
+# App Android de VeloPist (antes MetaHub), sin Play Store
 
-La app es la misma interfaz web empaquetada con Capacitor (ADR-041). Se descarga desde el propio servidor de MetaHub, en `https://<dominio>/#/app-android`.
+La app es la misma interfaz web empaquetada con Capacitor (ADR-041). Se descarga desde el propio servidor de VeloPist, en `https://<dominio>/#/app-android`.
 
 ## Compilar y publicar el APK
 
@@ -40,7 +40,7 @@ docker run --rm -v ~/.metahub-android:/claves -e P="$P" metahub-android-build \
 
 1. En el celular, abra `https://<dominio>/#/app-android` y toque **Descargar**.
 2. Abra el archivo y, si Android lo pide, permita **instalar apps de esta fuente**.
-3. Abra MetaHub:
+3. Abra VeloPist:
    - si no trae la dirección, escriba la del servidor (la misma de la página);
    - después, inicie sesión.
 

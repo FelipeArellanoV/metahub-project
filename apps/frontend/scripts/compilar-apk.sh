@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila el APK de MetaHub y lo deja listo para descargar desde el propio servidor (ADR-041). Sin Play Store.
+# Compila el APK de VeloPist (antes MetaHub) y lo deja listo para descargar desde el propio servidor (ADR-041). Sin Play Store.
 #
 #   bash apps/frontend/scripts/compilar-apk.sh [servidor] [versión]
 #     servidor  dirección que la app trae configurada, p. ej. https://metahub.tucolegio.cl (vacío: la pide al abrir)
@@ -54,8 +54,8 @@ APK="$FRONT/android/app/build/outputs/apk/release/app-release.apk"
 [ -f "$APK" ] || { echo "No se generó el APK firmado." >&2; exit 1; }
 DEST="$FRONT/public/descargas"
 mkdir -p "$DEST"
-rm -f "$DEST"/metahub-*.apk
-ARCHIVO="metahub-$VERSION.apk"
+rm -f "$DEST"/metahub-*.apk "$DEST"/velopist-*.apk
+ARCHIVO="velopist-$VERSION.apk"
 cp "$APK" "$DEST/$ARCHIVO"
 node -e "
 const fs=require('fs'),crypto=require('crypto');

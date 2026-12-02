@@ -133,7 +133,7 @@ export default function AthletePortal() {
     return (
       <Layout>
         <div className="mh-skeleton-stack" role="status" aria-busy="true" style={{ gap: 20 }}>
-          <span className="mh-visually-hidden">Cargando ficha del atleta desde MetaHub Lab...</span>
+          <span className="mh-visually-hidden">Cargando ficha del atleta desde VeloPist...</span>
           <div className="mh-skeleton-stack"><Skeleton width="45%" height={11} /><Skeleton width="75%" height={30} radius={10} /><Skeleton width="90%" height={13} /></div>
           <div className="panel-card mh-skeleton-stack">
             <div className="mh-skeleton-identity"><Skeleton width={64} height={64} radius={18} /><div className="mh-skeleton-stack" style={{ flex: 1 }}><Skeleton width="55%" height={20} /><Skeleton width="35%" height={12} /></div></div>
@@ -186,35 +186,7 @@ export default function AthletePortal() {
 
       <div className="mh-portal">
         {/* Portal ordenado (UX 01-12): lo de hoy primero, luego la técnica y el progreso; lo largo, plegado. */}
-        <h2 id="portal-hoy" className="mh-portal-titulo">Hoy</h2>
-        <motion.section variants={cardVariants} className="mh-block mh-block-plan" aria-labelledby="mh-semana">
-          <div className="mh-block-head"><h2 id="mh-semana" className="mh-block-title">Tu semana</h2></div>
-          <SemanaPlan />
-        </motion.section>
-
-        <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-hoy">
-          <div className="mh-block-head"><h2 id="mh-hoy" className="mh-block-title">Tu entrenamiento</h2></div>
-          <EntrenamientoHoy sugeridos={ejercicios} banda={banda} />
-        </motion.section>
-
-        {sessions[0] && (
-          <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-carga">
-            <div className="mh-block-head"><h2 id="mh-carga" className="mh-block-title">¿Cómo te fue en tu última sesión?</h2></div>
-            <RegistroCarga key={sessions[0].id} sessionId={sessions[0].id} carga={sessions[0].carga} editable titulo={'Sesión del ' + fecha(sessions[0].sessionDate)}
-              onSaved={carga => setPortalData(d => d && { ...d, sessions: d.sessions.map(x => x.id === sessions[0].id ? { ...x, carga } : x) })} />
-          </motion.section>
-        )}
-
-        <h2 id="portal-tecnica" className="mh-portal-titulo">Tu técnica</h2>
-        <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-tecnica">
-          <div className="mh-block-head"><h2 id="mh-tecnica" className="mh-block-title">Tu técnica en el último video</h2></div>
-          {latestAnalysis && evaluable(latestAnalysis) && zonasCuerpo(latestAnalysis)
-            ? <><p className="mh-block-note">Toca una zona para ver qué significa y qué hacer.</p><MapaCuerpo analysis={latestAnalysis} simple /></>
-            : <p className="mh-empty-line">{!latestAnalysis ? 'Sube un video de tu carrera y aquí verás tu técnica.'
-              : (latestAnalysis.recomendaciones?.mensaje || latestAnalysis.recomendaciones?.motivo_no_disponible
-                || 'Tu último video no permitió medir tu técnica. Revisa la guía de grabación y vuelve a intentarlo.')}</p>}
-        </motion.section>
-
+        <h2 id="portal-resumen" className="mh-portal-titulo">Tu resultado</h2>
         <motion.section variants={cardVariants} className="mh-gauge-card" aria-label="Tu índice de técnica">
           {latestIpt != null ? <>
             <svg viewBox="0 0 200 112" className="mh-gauge" role="img" aria-label={`IPT ${latestIpt} de 100`}>
@@ -243,6 +215,39 @@ export default function AthletePortal() {
           <li><Activity size={16} aria-hidden="true" />{progress?.sessionCount ?? sessions.length} {(progress?.sessionCount ?? sessions.length) === 1 ? 'sesión' : 'sesiones'}</li>
           {progress?.label && <li><Flame size={16} aria-hidden="true" />{progress.label} · {progress.xp || 0} XP</li>}
         </motion.ul>
+
+        <h2 id="portal-hoy" className="mh-portal-titulo">Hoy</h2>
+        <motion.section variants={cardVariants} className="mh-block mh-block-plan" aria-labelledby="mh-semana">
+          <div className="mh-block-head"><h2 id="mh-semana" className="mh-block-title">Tu semana</h2></div>
+          <SemanaPlan />
+        </motion.section>
+
+        <motion.section variants={cardVariants} className="mh-block mh-tarjeta" aria-labelledby="mh-hoy">
+          <div className="mh-block-head"><h2 id="mh-hoy" className="mh-block-title">Ejercicios de tu profe</h2></div>
+          <EntrenamientoHoy sugeridos={ejercicios} banda={banda} />
+        </motion.section>
+
+        {sessions[0] && (
+          <motion.section variants={cardVariants} className="mh-block mh-tarjeta" aria-labelledby="mh-carga">
+            <details className="mh-carga-plegable" open={!sessions[0].carga}>
+              <summary>
+                <span id="mh-carga" className="mh-block-title">¿Cómo te fue en tu última sesión?</span>
+                <small className={sessions[0].carga ? 'is-ok' : 'is-due'}>{sessions[0].carga ? 'Registrado · esfuerzo ' + sessions[0].carga.rpe + ' de 10' : 'Pendiente de registrar'}</small>
+              </summary>
+            <RegistroCarga key={sessions[0].id} sessionId={sessions[0].id} carga={sessions[0].carga} editable titulo={'Sesión del ' + fecha(sessions[0].sessionDate)}
+              onSaved={carga => setPortalData(d => d && { ...d, sessions: d.sessions.map(x => x.id === sessions[0].id ? { ...x, carga } : x) })} />
+            </details>
+          </motion.section>
+        )}
+
+        <h2 id="portal-tecnica" className="mh-portal-titulo">Tu técnica en el último video</h2>
+        <motion.section variants={cardVariants} className="mh-block" aria-labelledby="portal-tecnica">
+          {latestAnalysis && evaluable(latestAnalysis) && zonasCuerpo(latestAnalysis)
+            ? <><p className="mh-block-note">Toca una zona para ver qué significa y qué hacer.</p><MapaCuerpo analysis={latestAnalysis} simple /></>
+            : <p className="mh-empty-line">{!latestAnalysis ? 'Sube un video de tu carrera y aquí verás tu técnica.'
+              : (latestAnalysis.recomendaciones?.mensaje || latestAnalysis.recomendaciones?.motivo_no_disponible
+                || 'Tu último video no permitió medir tu técnica. Revisa la guía de grabación y vuelve a intentarlo.')}</p>}
+        </motion.section>
 
         <details className="mh-home-mas">
           <summary><span>Más sobre tu técnica</span><small>Ritmo, qué explica tu IPT y plan sugerido</small></summary>

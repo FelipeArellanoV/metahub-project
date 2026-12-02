@@ -56,7 +56,7 @@ export default function Settings() {
             <div><dt>Rol</dt><dd>{role}</dd></div>
           </dl>
           {profileError && <p className="mh-block-note" role="status">{profileError}</p>}
-          <p className="mh-block-note">Para cambiar tu nombre o correo, pídelo al administrador de MetaHub.</p>
+          <p className="mh-block-note">Para cambiar tu nombre o correo, pídelo al administrador de VeloPist.</p>
         </motion.section>
 
         <motion.section variants={cardVariants} className="mh-block" aria-labelledby="mh-apariencia">
@@ -74,10 +74,10 @@ export default function Settings() {
           <div className="mh-row-card">
             <span className="mh-row-icon" aria-hidden="true"><Smartphone size={20} /></span>
             <span className="mh-row-text">
-              {install.installed ? <><strong>MetaHub está instalada</strong><small>La estás usando como app.</small></>
-                : install.canPrompt ? <><strong>Instalar MetaHub</strong><small>Ábrela desde tu pantalla de inicio, a pantalla completa.</small></>
+              {install.installed ? <><strong>VeloPist está instalada</strong><small>La estás usando como app.</small></>
+                : install.canPrompt ? <><strong>Instalar VeloPist</strong><small>Ábrela desde tu pantalla de inicio, a pantalla completa.</small></>
                 : install.ios ? <><strong>Instalar en iPhone</strong><small>En Safari toca Compartir y luego "Agregar a inicio".</small></>
-                : <><strong>Instalar MetaHub</strong><small>Abre el menú del navegador y elige "Instalar app" o "Agregar a la pantalla de inicio".</small></>}
+                : <><strong>Instalar VeloPist</strong><small>Abre el menú del navegador y elige "Instalar app" o "Agregar a la pantalla de inicio".</small></>}
             </span>
             {install.canPrompt && !install.installed && (
               <button type="button" className="primary-button mh-row-action" onClick={install.prompt}>

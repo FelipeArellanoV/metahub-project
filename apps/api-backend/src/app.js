@@ -400,7 +400,7 @@ async function dispatch(req, res) {
 
   // Ruta 404 por defecto
   res.statusCode = 404;
-  return res.json({ error: 'Ruta no encontrada en la API de MetaHub.' });
+  return res.json({ error: 'Ruta no encontrada en la API de VeloPist.' });
 }
 
 // Mensajes genéricos que ya son seguros (no se reemplazan ni se vuelven a registrar).

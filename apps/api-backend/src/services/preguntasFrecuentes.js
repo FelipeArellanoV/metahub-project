@@ -8,7 +8,7 @@
  * Cada párrafo declara su origen:
  *   - "analisis":  dato de este video; no necesita cita.
  *   - "evidencia": afirmación de la literatura, con su nivel (A, B, C, D, en_contra) y al menos una referencia de la base.
- *   - "criterio":  decisión de diseño de MetaHub sin estudio que la respalde; se dice explícitamente.
+ *   - "criterio":  decisión de diseño de VeloPist sin estudio que la respalde; se dice explícitamente.
  * validar() descarta todo párrafo de evidencia sin referencias o con una referencia que no esté en la base.
  */
 const BASE = require('./evidenciaBase.json');
@@ -60,7 +60,7 @@ const RESPUESTAS = {
     const out = [analisis(`Primero: ${p.nombre}. ${p.que_corregir || ''}`.trim())];
     out.push(criterio('El plan se ordena por cuánto se aleja cada variable de la referencia (|z| mayor primero) y, a igual '
       + 'urgencia, de ejercicios de iniciación a avanzados. Las fallas con evidencia en contra de su relación con el '
-      + 'rendimiento van al final (reglas de MetaHub, ADR-027 y ADR-033).'));
+      + 'rendimiento van al final (reglas de VeloPist, ADR-027 y ADR-033).'));
     out.push(evidencia(p.evidencia?.relevancia, '¿Importa? '));
     out.push(evidencia(p.evidencia?.correccion, '¿Los ejercicios la corrigen? '));
     return out;
@@ -113,7 +113,7 @@ const RESPUESTAS = {
     return [
       evidencia(BASE.ejercicios['D-12'], 'Nórdico de isquiosurales: '),
       evidencia(BASE.fichas.overstriding.relevancia, 'Apoyo por delante de la cadera: '),
-      criterio('MetaHub no evalúa lesiones ni dolor: no es diagnóstico. Ante dolor o molestia, el atleta debe ver a un '
+      criterio('VeloPist no evalúa lesiones ni dolor: no es diagnóstico. Ante dolor o molestia, el atleta debe ver a un '
         + 'profesional de la salud antes de seguir entrenando.')
     ];
   },
@@ -125,7 +125,7 @@ const RESPUESTAS = {
       if (c?.motivo) out.push(analisis(`${c.etiqueta || c.variable}: ${c.motivo}`));
     }
     for (const t of (Array.isArray(n.para_mejorar) ? n.para_mejorar : []).slice(0, 4)) out.push(analisis(`Para la próxima toma: ${t}`));
-    out.push(criterio('Los mínimos de cuadros por segundo, pasos y calidad de la toma son reglas de medición de MetaHub '
+    out.push(criterio('Los mínimos de cuadros por segundo, pasos y calidad de la toma son reglas de medición de VeloPist '
       + '(ADR-019, ADR-023 y ADR-037); varios umbrales son de diseño y se calibran en la validación contra Kinovea.'));
     return out;
   },
@@ -141,7 +141,7 @@ const RESPUESTAS = {
   },
   repetir() {
     return [
-      criterio('No hay un estudio en la base que fije cada cuánto grabar. Criterio de MetaHub: grabar el video de control '
+      criterio('No hay un estudio en la base que fije cada cuánto grabar. Criterio de VeloPist: grabar el video de control '
         + 'al final del plan de entrenamiento (ADR-035), en las mismas condiciones que el anterior (distancia, cámara '
         + 'lenta y zona de la pista), para que la comparación sea justa.'),
       criterio('Un cambio se considera real solo si los intervalos de confianza de ambas sesiones no se superponen '

@@ -103,7 +103,7 @@ export function Cumplimiento({ c }) {
   if (!c) return null;
   if (c.porcentaje == null) return <p className="mh-block-note">El plan todavía no empieza: el cumplimiento se cuenta desde el primer día.</p>;
   return <div className="mh-hoy-avance">
-    <strong>{c.hechas} de {c.hastaHoy} actividades hechas hasta hoy · {c.porcentaje} %</strong>
+    <strong>{c.hechas} de {c.hastaHoy} actividades hechas hasta hoy ·{' '}{c.porcentaje}{' '}%</strong>
     <div className="mh-xp" role="progressbar" aria-label="Cumplimiento del plan" aria-valuemin={0} aria-valuemax={100} aria-valuenow={c.porcentaje}>
       <span className="mh-xp-fill" style={{ transform: `scaleX(${c.porcentaje / 100})` }} />
     </div>

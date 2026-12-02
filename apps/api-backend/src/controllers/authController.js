@@ -32,7 +32,7 @@ function tokenFor(user) {
 }
 
 /**
- * Registra un nuevo entrenador en la plataforma MetaHub
+ * Registra un nuevo entrenador en la plataforma VeloPist
  * @route POST /api/auth/register
  */
 async function register(req, res) {
@@ -53,7 +53,7 @@ async function register(req, res) {
     });
 
     res.statusCode = 201;
-    return res.json({ message: 'Entrenador registrado exitosamente en MetaHub.', user, token: tokenFor(user),
+    return res.json({ message: 'Entrenador registrado exitosamente en VeloPist.', user, token: tokenFor(user),
       refreshToken: await sesiones.emitir(user.id) });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'No se pudo completar el registro.' });
@@ -90,7 +90,7 @@ async function login(req, res) {
 
     limits.loginAccount.clear(accountKey);
     const safeUser = dbRepository.sanitizeUser(user);
-    return res.status(200).json({ message: 'Inicio de sesión exitoso en MetaHub Performance Lab.', user: safeUser, token: tokenFor(safeUser),
+    return res.status(200).json({ message: 'Inicio de sesión exitoso en VeloPist.', user: safeUser, token: tokenFor(safeUser),
       refreshToken: await sesiones.emitir(safeUser.id) });
   } catch (err) {
     return res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'No se pudo iniciar sesión. Intenta nuevamente.' });
@@ -119,7 +119,7 @@ function getConfig(req, res) {
   return res.json(acceso.configuracionPublica());
 }
 
-const RESPUESTA_OLVIDO = 'Si el correo tiene una cuenta en MetaHub, te enviamos un enlace para restablecer la contraseña. Revisa tu bandeja de entrada y la de spam.';
+const RESPUESTA_OLVIDO = 'Si el correo tiene una cuenta en VeloPist, te enviamos un enlace para restablecer la contraseña. Revisa tu bandeja de entrada y la de spam.';
 
 /**
  * Pide un enlace para restablecer la contraseña. Responde lo mismo exista o no la cuenta.

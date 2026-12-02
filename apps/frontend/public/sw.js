@@ -1,5 +1,5 @@
 /*
- * Service worker de MetaHub: caché básico de la interfaz (no de los datos).
+ * Service worker de VeloPist: caché básico de la interfaz (no de los datos).
  *
  * - Navegación (HTML): primero red; sin conexión, la última interfaz guardada.
  * - /assets/* (archivos con hash de Vite): primero caché; nunca cambian de contenido.

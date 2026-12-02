@@ -88,9 +88,9 @@ function transportador(env = process.env) {
 
 async function enviarEnlace({ para, nombre, url, minutos }, env = process.env, enviar = m => transportador(env).sendMail(m)) {
   const saludo = nombre ? `Hola, ${nombre}:` : 'Hola:';
-  const texto = `${saludo}\n\nAlguien pidió restablecer la contraseña de tu cuenta de MetaHub. Para elegir una nueva, abre este enlace ` +
+  const texto = `${saludo}\n\nAlguien pidió restablecer la contraseña de tu cuenta de VeloPist. Para elegir una nueva, abre este enlace ` +
     `(vence en ${minutos} minutos y sirve una sola vez):\n\n${url}\n\nSi no fuiste tú, ignora este correo: tu contraseña no cambia.\n`;
-  return enviar({ from: env.MAIL_FROM, to: para, subject: 'Restablecer tu contraseña de MetaHub', text: texto });
+  return enviar({ from: env.MAIL_FROM, to: para, subject: 'Restablecer tu contraseña de VeloPist', text: texto });
 }
 
 module.exports = { modoRegistro, verificarRegistro, configuracionPublica, correoDisponible, crearEnlace, consumirEnlace,

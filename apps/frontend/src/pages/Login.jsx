@@ -4,6 +4,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { EASE_OUT, cardVariants, motion, staggerVariants } from '../components/Motion.jsx';
 import { esAppNativa, guardarSesion, servidor } from '../services/conexion.js';
+import '../login-pista.css';
+
+// Carriles de la pista animada (decorativos): posición vertical y duración de una vuelta; más abajo, más rápido (paralaje).
+const CARRILES = [['18%', 1.6], ['34%', 1.1], ['50%', 0.8], ['66%', 0.6], ['82%', 0.45]];
+const ESTELAS = [['42%', '16%', 120, 0.2], ['58%', '30%', 80, 0.7], ['74%', '8%', 150, 1.1]];
 
 export default function Login({ onLoginSuccess }) {
   const [isRegister, setIsRegister] = useState(false);
@@ -112,7 +117,7 @@ export default function Login({ onLoginSuccess }) {
         return;
       }
 
-      setError(err.message || 'Error de conexión con el servidor MetaHub');
+      setError(err.message || 'Error de conexión con el servidor VeloPist');
     }
   };
 
@@ -123,13 +128,18 @@ export default function Login({ onLoginSuccess }) {
 
   return (
     <div className="login-container">
+      <div className="login-pista" aria-hidden="true">
+        {CARRILES.map(([top, s]) => <div key={top} className="login-carril" style={{ top, animationDuration: s + 's' }} />)}
+        {ESTELAS.map(([top, right, w, d]) => <div key={top} className="login-estela" style={{ top, right, width: w, animationDelay: d + 's' }} />)}
+      </div>
       <motion.div className="login-card" variants={staggerVariants(0.05, 0.08)} initial="initial" animate="animate">
         <motion.div className="login-header" variants={cardVariants}>
           <motion.div className="login-brand-icon"
             initial={{ opacity: 0, scale: 0.6, rotate: -12 }} animate={{ opacity: 1, scale: 1, rotate: 0 }}
             transition={{ type: 'spring', stiffness: 320, damping: 18, delay: 0.1 }}>
-            <Activity size={28} />
+            <img src="/icons/logo-velopist.png" alt="" width="64" height="64" />
           </motion.div>
+          <h1 className="login-marca">Velo<span>Pist</span></h1>
           <AnimatePresence mode="wait" initial={false}>
             <motion.h2 key={isRegister ? 'registro' : 'login'} className="mh-auth-title"
               initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
@@ -137,7 +147,7 @@ export default function Login({ onLoginSuccess }) {
               {isRegister ? 'Crear Cuenta' : 'Iniciar Sesión'}
             </motion.h2>
           </AnimatePresence>
-          <p>MetaHub Performance Lab · Acceso por Rol</p>
+          <p>Técnica de sprint, medida en cada paso</p>
         </motion.div>
 
         {/* Selector interactivo de perfil: el fondo se desliza (transform) y cambia de color por fundido (opacity) */}
@@ -235,7 +245,7 @@ export default function Login({ onLoginSuccess }) {
           </div>
 
           <button type="submit" className="submit-btn" disabled={submitting} aria-busy={submitting}>
-            <span>{submitting ? (isRegister ? 'Creando cuenta…' : 'Ingresando…') : (isRegister ? 'Registrarse' : 'Ingresar a MetaHub')}</span>
+            <span>{submitting ? (isRegister ? 'Creando cuenta…' : 'Ingresando…') : (isRegister ? 'Registrarse' : 'Ingresar a VeloPist')}</span>
             {submitting ? <span className="mh-spinner" aria-hidden="true" /> : <ArrowRight size={18} />}
           </button>
         </motion.form>

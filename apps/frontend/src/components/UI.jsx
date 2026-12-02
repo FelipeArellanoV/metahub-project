@@ -168,8 +168,8 @@ export function Layout({ children }) {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-icon"><Activity size={20} /></div>
-          <strong>MetaHub</strong>
+          <img className="brand-logo" src="/icons/logo-velopist.png" alt="" width="34" height="34" />
+          <strong className="marca">Velo<span>Pist</span></strong>
         </div>
 
         <nav className="sidebar-nav" aria-label="Navegación principal">

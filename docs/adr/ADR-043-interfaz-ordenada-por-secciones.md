@@ -24,7 +24,18 @@ Agrupar por secciones con título, mostrar abierto lo de uso diario y dejar lo d
    - **Tu equipo hoy**: por revisar, ejercicios vencidos, videos en cola y avisos;
    - **Atleta**: selector, último análisis y perfil del IPT;
    - **Más del atleta**, plegado: evolución, línea base, historia técnica y ritmo.
-3. **Portal del atleta:**
+3. **Portal del atleta** (ajustado el mismo día, porque seguía desordenado):
+   - **Tu resultado** arriba: el IPT, su intervalo y el botón para subir un video;
+   - **Hoy** en tarjetas iguales: semana, «Ejercicios de tu profe» y «¿Cómo te fue?». Este último va plegado si ya se registró y muestra su estado;
+   - **Tu técnica en el último video**, con un solo título;
+   - plegados: *Más sobre tu técnica* y *Tu progreso y tus sesiones*.
+   - Se probó un panel compacto (cifras arriba y cuatro tarjetas en cuadrícula). El usuario prefirió esta versión y se volvió a ella.
+   - Versión anterior del mismo día:
+   - **Tu resultado** arriba: el IPT, su intervalo y el botón para subir un video;
+   - **Hoy** en tarjetas iguales: semana, «Ejercicios de tu profe» y «¿Cómo te fue?». Este último va plegado si ya se registró y muestra su estado («Registrado · esfuerzo X de 10» o «Pendiente de registrar»);
+   - **Tu técnica en el último video** con un solo título (antes, «Tu técnica» y «Tu técnica en el último video»);
+   - plegados, igual que antes: *Más sobre tu técnica* y *Tu progreso y tus sesiones*.
+   - Versión anterior del mismo día:
    - **Hoy**: semana, entrenamiento y carga de la sesión;
    - **Tu técnica**: mapa del cuerpo e IPT;
    - plegados: *Más sobre tu técnica* (ritmo, qué explica tu IPT y plan sugerido) y *Tu progreso y tus sesiones* (evolución, historia, sesiones, medallas y cómo se calcula).
@@ -35,4 +46,4 @@ Agrupar por secciones con título, mostrar abierto lo de uso diario y dejar lo d
 ## Resultado
 - **Alto de las pantallas:** Revisiones bajó a 2016 px (−64 %), el Inicio a 3163 px (−36 %) y el Portal a 2365 px (−55 %).
 - **Revisión:** 95 pruebas de la interfaz, el build y las pantallas de entrenador y atleta sin errores. Accesibilidad: las cabeceras plegables son botones con `aria-expanded`, las pestañas usan `role="tab"` y se respeta el movimiento reducido.
-- **APK 1.0.2** recompilado con esta interfaz y la misma firma.
+- **APK 1.0.5** recompilado con esta interfaz y la misma firma (la 1.0.4 tenía el panel compacto descartado).

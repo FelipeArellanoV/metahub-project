@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "MetaHub Performance Lab",
-  "short_name": "MetaHub",
+  "name": "VeloPist",
+  "short_name": "VeloPist",
   "description": "Seguimiento longitudinal de la técnica de carrera en atletismo escolar: captura de video, análisis biomecánico e índice IPT.",
   "lang": "es-CL",
   "dir": "ltr",

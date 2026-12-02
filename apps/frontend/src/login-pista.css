@@ -1,0 +1,37 @@
+/* Inicio de sesión «Pista en movimiento» (elegido el 02-12-2026; propuestas en el lienzo de diseño).
+   Carriles que corren a distintas velocidades (paralaje), estelas del acento y el título que entra inclinado.
+   Reglas de la app: solo se animan opacity y transform; con movimiento reducido todo queda quieto y visible. */
+.login-container{position:relative;overflow:hidden;isolation:isolate}
+.login-container>.login-card{position:relative;z-index:1}
+
+.login-pista{position:absolute;inset:0 0 auto 0;height:min(46vh,380px);z-index:0;pointer-events:none;overflow:hidden}
+.login-pista::after{content:"";position:absolute;inset:auto 0 0 0;height:45%;background:linear-gradient(180deg,transparent,var(--mh-bg))}
+.login-carril{position:absolute;left:0;width:calc(100% + 120px);height:3px;
+  background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--mh-text) 16%,transparent) 0 40px,transparent 40px 60px);
+  animation:login-correr linear infinite;will-change:transform}
+.login-estela{position:absolute;height:2px;border-radius:2px;background:var(--mh-accent);opacity:0;transform-origin:right center;
+  animation:login-estela 1.4s ease-out infinite}
+
+@keyframes login-correr{from{transform:translateX(0)}to{transform:translateX(-120px)}}
+@keyframes login-estela{0%{opacity:0;transform:translateX(30px) scaleX(.3)}40%{opacity:.8}100%{opacity:0;transform:translateX(-140px) scaleX(1)}}
+@keyframes login-entrar{from{opacity:0;transform:translateX(-46px) skewX(-10deg)}to{opacity:1;transform:none}}
+
+.login-container .login-header{text-align:left}
+.login-container .login-header .login-brand-icon{margin:0 0 10px;justify-content:flex-start}
+.login-marca{margin:0;font-family:var(--mh-display);font-style:italic;font-weight:800;font-size:clamp(56px,16vw,72px);line-height:.88;
+  text-transform:uppercase;letter-spacing:0;color:var(--mh-text);animation:login-entrar .6s cubic-bezier(.2,.8,.2,1) .1s both}
+.login-marca span{color:var(--mh-accent)}
+.login-container .login-header .mh-auth-title{margin-top:14px;font-size:22px}
+.login-container .login-header p{margin-top:4px}
+
+/* Celular: la tarjeta se vuelve transparente para que el título quede sobre los carriles en movimiento (propuesta B). */
+@media (max-width:600px){
+  .login-container{align-items:flex-start;padding:0}
+  .login-container .login-card{background:transparent;border:0;border-radius:0;padding:44px 24px 28px;max-width:none}
+  .login-pista{height:340px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .login-carril,.login-marca{animation:none!important;transform:none!important}
+  .login-estela{display:none}
+}

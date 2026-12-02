@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MetaHub</string>
-    <string name="title_activity_main">MetaHub</string>
+    <string name="app_name">VeloPist</string>
+    <string name="title_activity_main">VeloPist</string>
     <string name="package_name">cl.metahub.app</string>
     <string name="custom_url_scheme">cl.metahub.app</string>
 </resources>

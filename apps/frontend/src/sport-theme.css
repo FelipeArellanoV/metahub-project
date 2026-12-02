@@ -662,3 +662,21 @@ html{scrollbar-color:var(--mh-line) var(--mh-bg)}
 /* Portal ordenado por secciones (UX 01-12) */
 .mh-portal-titulo{margin:14px 0 -4px;font:700 12px var(--mh-sans);letter-spacing:1.4px;text-transform:uppercase;color:var(--mh-accent-text)}
 .mh-portal-plegado{display:grid;gap:14px;padding:0 12px 12px}
+/* Portal: registro de carga plegable con su estado (UX 01-12) */
+.mh-carga-plegable>summary{display:flex;flex-direction:column;gap:3px;cursor:pointer;list-style:none;min-height:44px;justify-content:center}
+.mh-carga-plegable>summary::-webkit-details-marker{display:none}
+.mh-carga-plegable>summary small{font-size:12.5px;font-weight:600}
+.mh-carga-plegable>summary small.is-ok{color:var(--mh-ok)}
+.mh-carga-plegable>summary small.is-due{color:var(--mh-warn)}
+.mh-carga-plegable[open]>summary{margin-bottom:10px}
+/* Portal: mismas tarjetas para todo lo de "Hoy" (UX 01-12) */
+.mh-portal .mh-tarjeta{padding:16px;border-radius:20px;background:var(--mh-surface)}
+.mh-portal .mh-tarjeta .sa-carga{padding:0;background:none}
+/* Marca VeloPist (01-12): logo del símbolo y nombre con "Pist" en el color de acento */
+.sidebar .brand-logo{width:34px;height:34px;object-fit:contain;flex:none}
+.marca span{color:var(--mh-accent-text)}
+.login-brand-icon{background:none!important;width:auto!important;height:auto!important;box-shadow:none!important}
+.login-brand-icon img{display:block;width:72px;height:72px;object-fit:contain}
+.sidebar .brand .marca{display:inline;white-space:nowrap}
+.sidebar .brand .marca span{display:inline;font:inherit;letter-spacing:inherit;text-transform:none;margin:0;color:var(--mh-accent-text)}
+.sidebar .brand .marca{text-transform:none}

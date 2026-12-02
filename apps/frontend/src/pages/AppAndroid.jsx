@@ -1,5 +1,5 @@
 // App Android sin Play Store (ADR-041).
-//  - Servidor: en la app, la dirección del servidor de MetaHub. Viene en el APK y se puede cambiar.
+//  - Servidor: en la app, la dirección del servidor de VeloPist. Viene en el APK y se puede cambiar.
 //  - DescargarApp: en la web, descarga el APK publicado en este mismo servidor, con su huella SHA-256.
 import {useEffect,useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
@@ -18,7 +18,7 @@ function Marco({icono:Icono,titulo,volver,children}){
  </main></div>;
 }
 
-/** Dirección del servidor de MetaHub en la app Android. */
+/** Dirección del servidor de VeloPist en la app Android. */
 export function Servidor(){
  const navigate=useNavigate();
  const actual=servidor();
@@ -37,8 +37,8 @@ export function Servidor(){
   }catch(err){setError(err.message);}
   finally{setOcupado(false);}
  }
- return <Marco icono={Server} titulo="Servidor de MetaHub" volver={actual?{to:'/login',texto:'Volver'}:null}>
-  <p>Escribe la dirección de MetaHub de tu club o colegio. Es la misma que abres en el navegador, por ejemplo <b>https://metahub.tucolegio.cl</b>. Si no la sabes, pídela a tu entrenador.</p>
+ return <Marco icono={Server} titulo="Servidor de VeloPist" volver={actual?{to:'/login',texto:'Volver'}:null}>
+  <p>Escribe la dirección de VeloPist de tu club o colegio. Es la misma que abres en el navegador, por ejemplo <b>https://metahub.tucolegio.cl</b>. Si no la sabes, pídela a tu entrenador.</p>
   {actual&&<p className="pv-note">Conectada ahora a: <b>{actual}</b></p>}
   <form onSubmit={guardar} className="pv-form" aria-busy={ocupado}>
    <label htmlFor="srv-url">Dirección del servidor</label>
@@ -65,18 +65,18 @@ export function DescargarApp(){
  },[]);
  const direccion=typeof window!=='undefined'?window.location.origin:'';
  const conectado=Boolean(localStorage.getItem('metahub_token'));
- if(esAppNativa())return <Marco icono={Smartphone} titulo="Ya estás en la app" volver={{to:'/',texto:'Volver'}}><p>Estás usando la app de MetaHub para Android.</p></Marco>;
- return <Marco icono={Smartphone} titulo="MetaHub para Android" volver={{to:conectado?'/settings':'/login',texto:conectado?'Volver a Ajustes':'Volver al inicio de sesión'}}>
-  <p>Instala MetaHub como app en tu celular Android. Se descarga directo desde aquí: no necesitas la Play Store.</p>
+ if(esAppNativa())return <Marco icono={Smartphone} titulo="Ya estás en la app" volver={{to:'/',texto:'Volver'}}><p>Estás usando la app de VeloPist para Android.</p></Marco>;
+ return <Marco icono={Smartphone} titulo="VeloPist para Android" volver={{to:conectado?'/settings':'/login',texto:conectado?'Volver a Ajustes':'Volver al inicio de sesión'}}>
+  <p>Instala VeloPist como app en tu celular Android. Se descarga directo desde aquí: no necesitas la Play Store.</p>
   {falta&&<p className="pv-error" role="alert">Este servidor todavía no tiene la app publicada. Pide al administrador que la compile (docs/app-android.md).</p>}
   {info&&<>
-   <a className="submit-btn pv-link-btn" href={'/descargas/'+info.archivo} download><Download size={18} aria-hidden="true"/>&nbsp;Descargar MetaHub {info.version} ({formatoMB(info.bytes)})</a>
+   <a className="submit-btn pv-link-btn" href={'/descargas/'+info.archivo} download><Download size={18} aria-hidden="true"/>&nbsp;Descargar VeloPist {info.version} ({formatoMB(info.bytes)})</a>
    <section>
     <h2>Cómo instalarla</h2>
     <ol>
      <li>Toca <b>Descargar</b> y abre el archivo cuando termine.</li>
      <li>Si Android pregunta, permite <b>instalar apps de esta fuente</b> (solo para tu navegador o tu gestor de archivos).</li>
-     <li>Abre MetaHub. Si te pide el servidor, escribe: <b>{direccion}</b>
+     <li>Abre VeloPist. Si te pide el servidor, escribe: <b>{direccion}</b>
       <button type="button" className="pv-copiar" onClick={async()=>{try{await navigator.clipboard.writeText(direccion);setCopiado(true);}catch{/* sin portapapeles */}}}><Copy size={14} aria-hidden="true"/>{copiado?'Copiada':'Copiar'}</button></li>
      <li>Inicia sesión con tu correo y contraseña de siempre.</li>
     </ol>

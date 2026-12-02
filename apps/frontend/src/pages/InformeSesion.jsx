@@ -80,7 +80,7 @@ export default function InformeSesion(){
   {datos&&sesion&&<article className="informe-hoja" aria-label={'Informe de '+nombre}>
    <header className="informe-cabecera">
     <div>
-     <span className="informe-marca">MetaHub · Técnica de sprint</span>
+     <span className="informe-marca">VeloPist · Técnica de sprint</span>
      <h1>{nombre}</h1>
      <p>Sesión #{sesion.id} · {fecha(sesion.sessionDate)}</p>
     </div>
@@ -171,7 +171,7 @@ export default function InformeSesion(){
     {tareas.length>0&&<><p className="informe-sub">Ejercicios asignados por el entrenador para esta sesión.</p>
      <ul className="informe-lista">{tareas.map(t=><li key={t.id}><strong>{t.title} · {t.done?'Completado':'Pendiente'}</strong>
       <span className="mh-prewrap">{t.details}</span>{t.dueAt&&<> · Fecha objetivo: {fecha(t.dueAt)}</>}</li>)}</ul></>}
-    {ejercicios.length>0&&<><p className="informe-sub" style={{marginTop:tareas.length?16:0}}>Sugeridos por los hallazgos (catálogo MetaHub). El entrenador define la dosis final.</p>
+    {ejercicios.length>0&&<><p className="informe-sub" style={{marginTop:tareas.length?16:0}}>Sugeridos por los hallazgos (catálogo VeloPist). El entrenador define la dosis final.</p>
      <ul className="informe-lista">{ejercicios.map(d=><li key={d.id}><strong>{d.name}</strong>{d.category} · {dosisPara(d,banda)}{d.cues&&<> · {d.cues}</>}<br/><small>Para: {d.respondeA.map(h=>h.titulo).join(' · ')}</small></li>)}</ul></>}
     {!tareas.length&&!ejercicios.length&&<p className="informe-texto">Sin ejercicios asignados ni sugeridos para esta sesión.</p>}
    </section>

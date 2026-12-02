@@ -26,7 +26,7 @@ export function ThemeProvider({children}){
 export function ThemeSwitch(){
   const {theme,choose}=useContext(ThemeContext);
   return (
-    <div className="theme-switch" role="group" aria-label="Apariencia de MetaHub">
+    <div className="theme-switch" role="group" aria-label="Apariencia de VeloPist">
       <button type="button" aria-pressed={theme==='dark'} onClick={()=>choose('dark')}><Moon size={15} aria-hidden="true"/>Oscuro</button>
       <button type="button" aria-pressed={theme==='light'} onClick={()=>choose('light')}><Sun size={15} aria-hidden="true"/>Claro</button>
     </div>

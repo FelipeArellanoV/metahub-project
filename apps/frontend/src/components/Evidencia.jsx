@@ -42,7 +42,7 @@ export const PREGUNTAS_FRECUENTES = [
 ];
 const ORIGEN={
  analisis:{icono:Database,etiqueta:'Dato de este análisis',tono:'muted'},
- criterio:{icono:Scale,etiqueta:'Criterio de MetaHub (sin estudio)',tono:'warn'}
+ criterio:{icono:Scale,etiqueta:'Criterio de VeloPist (sin estudio)',tono:'warn'}
 };
 const TONO_NIVEL={A:'ok',B:'ok',C:'warn',D:'warn',en_contra:'bad'};
 
@@ -89,7 +89,7 @@ export function AsistenteTecnico({sessionId,analysis}){
  const r=estado.r;
  return <section className="ev-asistente" aria-label="Asistente técnico">
   <h3><Sparkles size={16} aria-hidden="true"/> Asistente técnico</h3>
-  <p className="ev-nota">Responde sobre este análisis usando solo la base de evidencia de MetaHub: 20 referencias verificadas en Crossref, cada una con su DOI. Es una propuesta: tú decides qué asignar.</p>
+  <p className="ev-nota">Responde sobre este análisis usando solo la base de evidencia de VeloPist: 20 referencias verificadas en Crossref, cada una con su DOI. Es una propuesta: tú decides qué asignar.</p>
   <div className="ev-frecuentes" role="group" aria-label="Preguntas frecuentes">
    {PREGUNTAS_FRECUENTES.map(([id,t])=><button key={id} type="button" className={'ev-chip'+(frecuente.r&&frecuente.r.pregunta===t?' activo':'')}
     aria-pressed={Boolean(frecuente.r&&frecuente.r.pregunta===t)} disabled={Boolean(frecuente.cargando)} onClick={()=>preguntarFrecuente(id)}>{frecuente.cargando===id?'Buscando…':t}</button>)}

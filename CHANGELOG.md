@@ -2,12 +2,63 @@
 
 Reconstruido el 2026-10-30 a partir del historial de git (rama `main`). Los mensajes originales se conservan entre paréntesis.
 
+## [Sin publicar] 2026-12-02: inicio de sesión «pista en movimiento»
+### Cambiado
+- **Nuevo inicio de sesión animado:** carriles de pista que corren a distintas velocidades, estelas naranjas y el nombre VeloPist que entra inclinado. Se eligió entre tres propuestas.
+- En el celular el título queda sobre la pista animada; en el escritorio la tarjeta queda centrada sobre ella.
+- Solo anima opacidad y transformaciones; con movimiento reducido todo queda quieto. Revisado en oscuro, claro, movimiento reducido y escritorio.
+- No cambia nada de lo que hace la pantalla: perfil, registro con código, recuperar contraseña y privacidad.
+
+## [Sin publicar] 2026-12-02: detección de cámara lenta no indicada (ADR-047)
+### Agregado
+- **La app reconoce un video en cámara lenta que llegó sin el dato** (WhatsApp lo borra). Mide el ritmo de las rodillas y el avance de la cadera, no compara nada con tiempos equivocados y pide subirlo de nuevo con el factor probable (p. ej. ×4).
+- En 23 videos reales marcó los 5 en cámara lenta y ningún video en tiempo real.
+- **Confirmar el factor y reanalizar con un clic**, sin volver a subir el video. El factor sugerido viene marcado, y no se puede cambiar mientras el video se analiza.
+### Cambiado
+- El suelo de cada apoyo se estima con el percentil 90, para que un salto del detector en un solo cuadro no lo fije.
+- Tolerancia de búsqueda de apoyos: 16 % del largo de pierna (antes 12 %). Con la cámara alta, el pie lejano apoya hasta 17 % más arriba en la imagen. `teso.mp4` con ×4 llega a nivel técnico.
+- Pruebas: cv 144, API 104 y frontend 99.
+
+## [Sin publicar] 2026-12-02: detección de apoyos con perspectiva y ruido (ADR-046)
+### Corregido
+- **Se perdían los apoyos de una pierna** cuando el pie lejano apoya más arriba en la imagen (cámara sobre la cadera) o el suelo se ve inclinado. Ahora los apoyos se buscan en dos etapas, cada uno con su propio nivel de suelo, y con una tolerancia que considera el ruido medido en el video.
+  - Sprint escolar en cámara lenta (WhatsApp, ×4): pasa de «trote» y descriptivo a **nivel técnico**, con la falla de recobro confirmada y sus ejercicios.
+- **Falsos apoyos de 1–3 cuadros:** se aplica el apoyo mínimo de 0,06 s, que estaba definido pero sin usar.
+- **La frecuencia de paso con pasos muy variables** ya no se califica como alteración.
+- Pruebas: cv 140.
+
+## [Sin publicar] 2026-12-02: búsqueda en mosaico del corredor (ADR-045)
+### Corregido
+- **Corredores pequeños no detectados:** dos videos de prueba daban 0 % de detección con el corredor a la vista. Cuando la búsqueda normal no encuentra a nadie, ahora se busca en piezas ampliadas de la imagen. Resultado: 100 % y 97,8 % de detección.
+- **Videos muy apaisados (franjas):** el zoom ya no es más ancho que 16:9 y se calcula según lo que ve el detector.
+### Cambiado
+- **ADR-044:** una variable cuya media tiene un IC 95 % de más de ±2 DE de la referencia ya no se compara ni entra al IPT. En un video escolar evitó un IPT de 61,2 con un IC de 28,9 a 75,7, calculado con 3 pasos.
+- Pruebas: cv 136 y frontend 98.
+
+## [Sin publicar] 2026-12-02: precisión medida en cada video (ADR-044)
+### Cambiado
+- **El tamaño del atleta ya no rechaza el video por un umbral fijo.** El error aleatorio de los puntos se mide en cada video con el largo del muslo y de la pierna entre cuadros. Se validó con el corredor sintético: recupera el ruido conocido con un error de ±10 %. En el video escolar de prueba el error fue ±5,7° por cuadro en la rodilla, frente a ±4,4° en un clip 4K cercano.
+- **Nuevo chequeo de calidad «precisión»**, anclado al error del piloto frente a Kinovea (14,6°). Bajo el 20 % del alto, el tamaño pasa a ser aviso; solo falla bajo el 10 %.
+- **La tolerancia para declarar una falla es el mayor entre el error del piloto y el error del video al 95 %.** Un video menos preciso exige diferencias mayores.
+- Bajo 60 c/s, el extremo del recobro se refina con una parábola entre cuadros. A 24 c/s quita un sesgo de ~1,5°.
+### Agregado
+- **«Aspectos a revisar (no confirmados)»:** desvíos fuera del rango de referencia que no se pudieron confirmar. Muestran su ± y los instantes del video donde revisarlos. No generan ejercicios ni entran en el IPT, y solo aparecen con una detección de pasos regular.
+- **Aviso cuando se compara fuera de la condición validada** (atleta pequeño o precisión en aviso).
+- Pruebas: cv 129 y frontend 97.
+
+## [Sin publicar] 2026-12-01: la app pasa a llamarse VeloPist
+### Cambiado
+- **Nombre y logo nuevos:** «VeloPist» en todos los textos visibles: interfaz, título, PWA, app Android, informe, correo de recuperación y asistente.
+- El logo aparece en el menú, el inicio de sesión, los íconos (navegador, PWA y Android, incluido el adaptable) y la pantalla de inicio de Android, que antes mostraba la de Capacitor.
+- El APK se descarga como `velopist-<versión>.apk`, desde la versión 1.1.0.
+- **No cambian los nombres internos:** base de datos, claves de sesión (`metahub_*`), servicio `metahub-api-backend`, carpetas e identificador de Android `cl.metahub.app`. Así la app instalada se actualiza sin desinstalar y nadie pierde su sesión.
+
 ## [Sin publicar] 2026-12-01: interfaz ordenada por secciones (ADR-043)
 ### Cambiado
 - **Revisiones:** cada sesión es una fila que se abre, con pestañas Revisión, Análisis, Evidencia y Ejercicios.
 - **Inicio:** dividido en «Tu equipo hoy» y «Atleta», con el resto plegado.
-- **Portal:** dividido en «Hoy», «Tu técnica» y «Tu progreso», con lo largo plegado.
-- Las pantallas son entre 36 % y 64 % más cortas, sin quitar funciones. APK 1.0.2.
+- **Portal:** dividido en «Tu resultado» (el IPT arriba), «Hoy» (tarjetas iguales y la carga plegable con su estado), «Tu técnica» y «Tu progreso», con lo largo plegado.
+- Las pantallas son entre 36 % y 64 % más cortas, sin quitar funciones. APK 1.0.5.
 
 ## [Sin publicar] 2026-12-01: preguntas frecuentes con respaldo verificado (ADR-042)
 ### Agregado

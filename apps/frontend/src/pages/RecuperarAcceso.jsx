@@ -41,7 +41,7 @@ export function Recuperar(){
   <p>Esta instalación no envía correos. Para recuperar el acceso:</p>
   <ul>
    <li><b>Atletas:</b> pide a tu entrenador un enlace para elegir una contraseña nueva. Lo genera desde tu ficha y vence en 30 minutos.</li>
-   <li><b>Entrenadores:</b> pide a la institución un enlace para restablecer tu contraseña. Lo genera el administrador de MetaHub y vence en 30 minutos.</li>
+   <li><b>Entrenadores:</b> pide a la institución un enlace para restablecer tu contraseña. Lo genera el administrador de VeloPist y vence en 30 minutos.</li>
   </ul>
  </Marco>;
  return <Marco titulo="Recuperar tu contraseña">

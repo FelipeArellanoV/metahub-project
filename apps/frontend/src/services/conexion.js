@@ -33,7 +33,7 @@ export function guardarServidor(url) {
   return limpio;
 }
 
-/** Valida una dirección escrita por el usuario y comprueba que responde como un servidor de MetaHub. */
+/** Valida una dirección escrita por el usuario y comprueba que responde como un servidor de VeloPist. */
 export async function probarServidor(url) {
   let u;
   try { u = new URL(String(url).trim()); } catch { throw new Error('Escribe una dirección completa, por ejemplo https://metahub.tucolegio.cl'); }
@@ -43,7 +43,7 @@ export async function probarServidor(url) {
   try { r = await fetchOriginal(base + '/api/health', { cache: 'no-store' }); }
   catch { throw new Error('No se pudo conectar. Revisa la dirección y que el celular tenga internet o esté en la misma red.'); }
   const d = await r.json().catch(() => ({}));
-  if (!r.ok || d.service !== 'metahub-api-backend') throw new Error('En esa dirección no hay un servidor de MetaHub.');
+  if (!r.ok || d.service !== 'metahub-api-backend') throw new Error('En esa dirección no hay un servidor de VeloPist.');
   return { base, cifrado: u.protocol === 'https:' };
 }
 

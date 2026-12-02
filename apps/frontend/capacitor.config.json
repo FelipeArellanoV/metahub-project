@@ -1,6 +1,6 @@
 {
   "appId": "cl.metahub.app",
-  "appName": "MetaHub",
+  "appName": "VeloPist",
   "webDir": "dist",
   "server": {
     "androidScheme": "https",
