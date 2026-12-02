@@ -11,8 +11,13 @@ entrenador elegía al subir. Ahora:
   3. Después del análisis, la frecuencia de paso en tiempo real indica si el factor calza: más de 7 pasos/s es
      imposible en humanos; menos de 1,6 con factor ×1 sugiere un video en cámara lenta sin factor.
 Los videos reenviados por WhatsApp u otras apps pierden estos metadatos; entonces solo aplica 2 y 3.
+  4. (ADR-047) Sin metadato y con ×1, se busca la cámara lenta en el movimiento mismo, sin depender de los pasos
+     detectados (que con el factor equivocado salen mal): el ritmo de las rodillas y el avance de la cadera.
 """
+import math
 import struct
+
+import numpy as np
 
 CLAVE_ANDROID = b"com.android.capture.fps"
 MAX_FPS_REAL_CELULAR = 1000.0
@@ -150,13 +155,101 @@ def decidir_factor(fps_archivo, factor_indicado, capture_fps):
     return factor, info
 
 
+# ADR-047: cámara lenta no indicada. Valores medidos en 23 videos reales:
+#   tiempo real: paso cada 0,26-0,51 s (autocorrelación de las rodillas) y cadera a 2,7-5,4 alturas de cuerpo/s
+#                (cámara fija; con cámara que sigue al corredor el avance es bajo, pero el paso es normal);
+#   cámara lenta sin factor: paso cada 0,85-0,98 s y cadera a 0,6-1,3 alturas/s.
+# Caminar es un paso cada ~0,5-0,6 s: un "paso" más lento que eso en un video de carrera no es tiempo real.
+PASO_MAX_TIEMPO_REAL_S = 0.65
+AUTOCORRELACION_MIN = 0.25
+VELOCIDAD_MAX_ALTURAS_S = 2.0
+PASO_SPRINT_TIPICO_S = 0.23      # paso de un escolar en sprint (4,3 pasos/s), solo para sugerir el factor
+FACTORES_COMUNES = (2, 4, 8)     # 60, 120 y 240 c/s guardados a 30 c/s
+MIN_DURACION_SOSPECHA_S = 2.0
+
+
+def _angulo(a, b, c):
+    r = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(a[1] - b[1], a[0] - b[0])
+    d = abs(math.degrees(r))
+    return 360.0 - d if d > 180.0 else d
+
+
+def ritmo_del_movimiento(cuadros):
+    """Periodo de paso por autocorrelación de la suma de ambas rodillas (sin rótulos: la suma se repite en cada paso)
+    y avance de la cadera en alturas de cuerpo por segundo, en el tiempo de `cuadros`."""
+    t, suma, cad, alto = [], [], [], []
+    for c in cuadros:
+        kp = c.get("kp") or {}
+        if all(k in kp for k in ("left_hip", "left_knee", "left_ankle", "right_hip", "right_knee", "right_ankle")):
+            t.append(c["t"])
+            suma.append(_angulo(kp["left_hip"], kp["left_knee"], kp["left_ankle"]) +
+                        _angulo(kp["right_hip"], kp["right_knee"], kp["right_ankle"]))
+            cad.append((kp["left_hip"][0] + kp["right_hip"][0]) / 2)
+            pies = [kp[k][1] for k in ("left_ankle", "right_ankle", "left_foot_index", "right_foot_index") if k in kp]
+            if "nose" in kp:
+                alto.append(max(pies) - kp["nose"][1])
+    if len(t) < 20 or t[-1] - t[0] < MIN_DURACION_SOSPECHA_S:
+        return None
+    t = np.asarray(t)
+    dt = float(np.median(np.diff(t)))
+    malla = np.arange(t[0], t[-1], dt)                      # muestreo uniforme (los cuadros sin pierna se interpolan)
+    s = np.interp(malla, t, suma)
+    s = s - s.mean()
+    ac = np.correlate(s, s, "full")[len(s) - 1:]
+    if ac[0] <= 0:
+        return None
+    ac = ac / ac[0]
+    lo, hi = max(1, int(0.25 / dt)), min(len(ac) - 1, int(2.5 / dt))
+    picos = [i for i in range(lo + 1, hi) if ac[i] > ac[i - 1] and ac[i] >= ac[i + 1] and ac[i] > 0.1]
+    vel = None
+    if len(alto) >= 10 and np.median(alto) > 0:
+        vel = abs(float(np.polyfit(t, cad, 1)[0])) / float(np.median(alto))
+    return {"paso_s": round(picos[0] * dt, 3) if picos else None,
+            "autocorrelacion": round(float(ac[picos[0]]), 2) if picos else None,
+            "avance_alturas_s": round(vel, 2) if vel is not None else None}
+
+
+def sospechar_camara_lenta(info, cuadros, factor):
+    """Con ×1 y sin metadato de captura, marca el video como probable cámara lenta si el ritmo del movimiento es más
+    lento que caminar y la cadera avanza poco. Agrega la advertencia y el factor probable a `info`; no lo aplica:
+    acelerar o frenar un video no cambia cómo se ve, solo cuánto dura, así que el entrenador debe confirmarlo."""
+    if factor != 1.0 or info.get("origen") in ("metadato", "indicado_y_metadato"):
+        return None
+    r = ritmo_del_movimiento(cuadros)
+    if not r or r["paso_s"] is None or r["autocorrelacion"] is None:
+        return None
+    if not (r["paso_s"] >= PASO_MAX_TIEMPO_REAL_S and r["autocorrelacion"] >= AUTOCORRELACION_MIN
+            and (r["avance_alturas_s"] is None or r["avance_alturas_s"] < VELOCIDAD_MAX_ALTURAS_S)):
+        return None
+    estimado = r["paso_s"] / PASO_SPRINT_TIPICO_S
+    probable = min(FACTORES_COMUNES, key=lambda f: abs(math.log(f / estimado)))
+    sospecha = dict(r, factor_probable=probable,
+                    motivo=(f"El movimiento es más lento que caminar (un paso cada {r['paso_s']:.2f} s"
+                            + (f"; la cadera avanza {r['avance_alturas_s']:.1f} alturas de cuerpo por segundo"
+                               if r["avance_alturas_s"] is not None else "")
+                            + "): el video parece estar en cámara lenta sin el factor indicado. Los videos reenviados "
+                              "por WhatsApp pierden ese dato."))
+    info["sospecha_camara_lenta"] = sospecha
+    info["advertencias"].append(sospecha["motivo"] + f" Confirma el factor con «Reanalizar» (probablemente ×{probable}).")
+    info["consistente"] = False
+    return sospecha
+
+
 def revisar_con_frecuencia(info, frecuencia_hz, factor, pasos):
     """Agrega advertencias si la frecuencia de paso en tiempo real no calza con el factor usado."""
+    if info.get("sospecha_camara_lenta"):
+        return info              # ADR-047: ya se informó con el ritmo del movimiento (más fiable que los pasos)
     if frecuencia_hz is None:
         info["consistente"] = None
         return info
     ok = True
-    if frecuencia_hz > FRECUENCIA_MAX_HUMANA_HZ:
+    if frecuencia_hz > FRECUENCIA_MAX_HUMANA_HZ and factor == 1.0:
+        ok = False
+        info["advertencias"].append(
+            f"Frecuencia de {frecuencia_hz:.1f} pasos/s, imposible en una persona: el video parece estar acelerado "
+            "(cámara rápida o time-lapse). Con cámara rápida faltan los cuadros intermedios y no se puede analizar: graba a "
+            "velocidad normal o en cámara lenta.")
+    elif frecuencia_hz > FRECUENCIA_MAX_HUMANA_HZ:
         ok = False
         info["advertencias"].append(
             f"Frecuencia de {frecuencia_hz:.1f} pasos/s, imposible en una persona: el factor de cámara lenta (×{factor:g}) "
@@ -165,6 +258,6 @@ def revisar_con_frecuencia(info, frecuencia_hz, factor, pasos):
         ok = False
         info["advertencias"].append(
             f"Frecuencia de {frecuencia_hz:.1f} pasos/s, demasiado baja para correr: el video parece estar en cámara "
-            "lenta. Súbelo de nuevo indicando el factor (×4 si se grabó a 120 c/s, ×8 si fue a 240 c/s).")
+            "lenta. Confirma el factor con «Reanalizar» (×4 si se grabó a 120 c/s, ×8 si fue a 240 c/s).")
     info["consistente"] = ok
     return info

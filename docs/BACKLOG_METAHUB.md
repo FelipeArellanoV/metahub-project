@@ -41,7 +41,7 @@ El resto de este documento es el backlog original del 26-10-2026. Lo que cambió
 - [x] Si la calidad del video es «insuficiente», no se compara con la referencia (resuelto en ADR-037).
 - [ ] Juntar varias pasadas cortas del mismo atleta y sesión (ADR-037).
 - [ ] Guiar la toma en vivo en el Laboratorio: silueta del tamaño correcto, aviso de otra persona, corte automático (ADR-037).
-- [ ] Calibrar en la jornada el umbral de precisión de 80 px de pierna y el tamaño del atleta en píxeles (ADR-037).
+- [ ] Calibrar en la jornada el umbral de precisión de 80 px de pierna y el tamaño del atleta en píxeles (ADR-037). Desde ADR-044 la precisión se mide en cada video; falta medir en Kinovea el error sistemático en condiciones escolares (10-15 clips a 24-30 c/s, cámara lejana) para calibrar el piso de 10 % y el criterio 2·DE frente al MAE del piloto.
 - [ ] En la jornada de validación, analizar cada video con y sin zoom de búsqueda y comparar los ángulos contra Kinovea.
 - [ ] Corregir `GuiaGrabacion.jsx`: con 10 m, el atleta ocupa cerca del 18 % del alto del cuadro y falla el chequeo de tamaño. Cambiar la guía a 5–7 m, o recalibrar el umbral con datos.
 

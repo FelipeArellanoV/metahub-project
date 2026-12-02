@@ -316,3 +316,7 @@
 .ev-parrafo p{margin:0}
 .ev-parrafo .mh-chip{justify-self:start;display:inline-flex;align-items:center;gap:4px;font-size:11px}
 .ev-parrafo .mh-chip{white-space:normal;text-align:left}
+/* Confirmar cámara lenta y reanalizar (ADR-047) */
+.da-level-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.da-level-actions select{min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--mh-border, rgba(255,255,255,.15));background:var(--mh-surface);color:inherit;font:inherit}
+.da-level-actions .primary-button{min-height:40px}

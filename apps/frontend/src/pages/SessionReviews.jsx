@@ -84,7 +84,7 @@ function ReviewCard({session,tasks,canEdit,onReload,athleteId,coach,abiertaInici
 
     {pestana==='analisis'&&session.analysis&&<>
      <section className="rv-seccion"><h3>Resultado del análisis</h3>
-      <DetalleSesion analysis={session.analysis} idBase={idBase} porQue={false}/>
+      <DetalleSesion analysis={session.analysis} idBase={idBase} porQue={false} sessionId={session.id}/>
      </section>
      <section className="rv-seccion"><h3>Visualizaciones</h3>
       <VisualizacionesTecnicas sessionId={session.id} analysis={session.analysis} conVideo={session.tieneVideo!==false}/>

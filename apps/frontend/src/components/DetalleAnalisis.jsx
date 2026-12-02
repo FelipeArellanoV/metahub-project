@@ -41,7 +41,41 @@ export function DatosSprint({analysis}){
  * Qué se pudo medir con este video (ADR-037): nivel, variables comparadas y no comparadas con su motivo, rangos
  * descriptivos cuando no hay comparación y los cambios de grabación que subirían el nivel.
  */
-export function NivelAnalisis({analysis}){
+const API=import.meta.env.VITE_API_BASE||'';
+/**
+ * Cámara lenta no indicada (ADR-047): la app sugiere el factor, pero solo el entrenador sabe cómo se grabó. Aquí lo
+ * confirma y se reanaliza el mismo video, sin volver a subirlo. La sesión se actualiza sola al terminar (tiempo real).
+ */
+function ReanalizarCamaraLenta({sessionId,sugerido}){
+ const [factor,setFactor]=useState(sugerido);
+ const [estado,setEstado]=useState('');
+ const [error,setError]=useState('');
+ async function enviar(){
+  setEstado('enviando');setError('');
+  try{
+   const r=await fetch(API+'/api/videos/'+sessionId+'/analyze-pose',{method:'POST',
+    headers:{Authorization:'Bearer '+(localStorage.getItem('metahub_token')||''),'Content-Type':'application/json'},
+    body:JSON.stringify({factor_camara_lenta:factor})});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok||d.status==='failed')throw new Error(d.error||'No se pudo pedir el nuevo análisis.');
+   setEstado('enviado');
+  }catch(e){setError(e.message);setEstado('');}
+ }
+ if(estado==='enviado')return <p className="da-note da-level-info" role="status"><Info size={14} aria-hidden="true"/><span>Reanalizando como cámara lenta ×{factor}. La sesión se actualiza sola al terminar.</span></p>;
+ return <div className="da-level-tips" aria-label="Confirmar cámara lenta">
+  <p className="da-level-sub"><Camera size={16} aria-hidden="true"/>¿Se grabó en cámara lenta?</p>
+  <p className="da-note">Elige cómo se grabó y se vuelve a analizar el mismo video. Si no estás seguro, revisa los cuadros por segundo en la ficha del video del celular.</p>
+  <div className="da-level-actions">
+   <select value={factor} onChange={e=>setFactor(Number(e.target.value))} aria-label="Factor de cámara lenta">
+    <option value={2}>×2 (60 cuadros/s)</option><option value={4}>×4 (120 cuadros/s)</option><option value={8}>×8 (240 cuadros/s)</option>
+   </select>
+   <button type="button" className="primary-button" onClick={enviar} disabled={estado==='enviando'}>{estado==='enviando'?'Enviando…':'Reanalizar con ×'+factor}</button>
+  </div>
+  {error&&<p className="da-note" role="alert">{error}</p>}
+ </div>;
+}
+
+export function NivelAnalisis({analysis,sessionId}){
  const n=nivelAnalisis(analysis);
  if(!n)return null;
  return <section className={'da-level '+n.tono} aria-label="Qué se pudo medir con este video">
@@ -51,6 +85,7 @@ export function NivelAnalisis({analysis}){
   </div>
   {n.resumen&&<p className="da-level-text">{n.resumen}</p>}
   {n.comparadas.length>0&&<p className="da-level-list"><CheckCircle2 size={16} aria-hidden="true"/><span><b>Comparado con la referencia:</b> {n.comparadas.map(c=>c.etiqueta).join(', ')}.</span></p>}
+  {n.fueraDeCondicion.length>0&&<p className="da-note da-level-info"><AlertTriangle size={14} aria-hidden="true"/><span>{n.fueraDeCondicion.join(' ')}</span></p>}
   {n.descriptivo&&n.descriptivo.variables.length>0&&n.nivel==='descriptivo'&&<>
    <div className="da-tiles da-level-tiles">{n.descriptivo.variables.map(v=><div className="da-tile" key={v.clave}>
     <span className="da-tile-label">{v.etiqueta}</span>
@@ -59,6 +94,19 @@ export function NivelAnalisis({analysis}){
    </div>)}</div>
    {n.descriptivo.nota&&<p className="da-note">{n.descriptivo.nota}</p>}
   </>}
+  {n.aspectos.length>0&&<div className="da-level-tips" aria-label="Aspectos a revisar">
+   <p className="da-level-sub"><AlertTriangle size={16} aria-hidden="true"/>Aspectos a revisar (no confirmados)</p>
+   {n.notaAspectos&&<p className="da-note">{n.notaAspectos}</p>}
+   <ul className="da-level-missing">{n.aspectos.map(a=><li key={a.variable}>
+    <b>{a.etiqueta}: {valorConUnidad(a.valor,a.unidad)}{a.error!=null?' ± '+valorConUnidad(a.error,a.unidad):''}</b>
+    {a.refMedia!=null&&<> (referencia {valorConUnidad(a.refMedia,a.unidad)} ± {nf(a.refDe,1)}; {a.n} pasos)</>}.
+    {a.lectura&&<> {a.lectura}</>}
+    {a.motivo&&<> <i>No se confirma: {a.motivo}</i></>}
+    {a.momentos.length>0&&<> Revisar cerca de {a.momentos.map(t=>nf(t,2)+' s').join(', ')} del video.</>}
+    {a.notaPoblacion&&<> {a.notaPoblacion}</>}
+   </li>)}</ul>
+  </div>}
+  {n.sospechaLenta&&sessionId&&<ReanalizarCamaraLenta sessionId={sessionId} sugerido={n.sospechaLenta.factor}/>}
   {n.paraMejorar.length>0&&<div className="da-level-tips">
    <p className="da-level-sub"><Camera size={16} aria-hidden="true"/>Para un análisis más completo en la próxima toma</p>
    <ol>{n.paraMejorar.map(t=><li key={t}>{t}</li>)}</ol>
@@ -239,11 +287,11 @@ export function FocoAtleta({analysis}){
 
 const PESTANAS=[['variables','Variables'],['pasos','Paso a paso'],['ritmo','Ritmo'],['calidad','Calidad']];
 /** Detalle técnico de una sesión en pestañas: variables por fase, paso a paso, ritmo y calidad. */
-export function DetalleSesion({analysis,idBase,porQue=true}){
+export function DetalleSesion({analysis,idBase,porQue=true,sessionId}){
  const [tab,setTab]=useState('variables');
  if(!analysis)return null;
  return <div className="da-detail">
-  <NivelAnalisis analysis={analysis}/>
+  <NivelAnalisis analysis={analysis} sessionId={sessionId}/>
   {porQue&&<PorQue analysis={analysis}/>}
   <div className="da-tabs" role="tablist" aria-label="Detalle técnico">
    {PESTANAS.map(([k,t])=><button key={k} type="button" role="tab" id={idBase+'-tab-'+k} aria-selected={tab===k} aria-controls={idBase+'-panel'} onClick={()=>setTab(k)}>{t}</button>)}

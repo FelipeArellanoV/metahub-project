@@ -13,6 +13,8 @@ import math
 
 import numpy as np
 
+from referencias import ERROR_METODO_PILOTO_GRADOS
+
 # Umbrales de diseño (a calibrar con videos reales de la población objetivo)
 MIN_LADO_CORTO_PX = 480        # falla por debajo; aviso bajo 720
 AVISO_LADO_CORTO_PX = 720
@@ -23,8 +25,17 @@ AVISO_DURACION_S = 3.0
 MIN_NITIDEZ = 8.0              # varianza del laplaciano en imagen reducida; falla por debajo; aviso bajo 25
 AVISO_NITIDEZ = 25.0
 BRILLO_MIN, BRILLO_MAX = 40.0, 215.0     # aviso fuera de este rango (escala 0-255)
-MIN_ALTURA_CUERPO = 0.20       # fracción del alto del cuadro; falla por debajo; aviso bajo 0.35
+MIN_ALTURA_CUERPO = 0.20       # fracción del alto del cuadro; falla por debajo (si no se midió la precisión); aviso bajo 0.35
 AVISO_ALTURA_CUERPO = 0.35
+# ADR-044: con la precisión medida en el video, el tamaño deja de ser un rechazo por sí solo. Se mantiene un piso de
+# seguridad (diseño, a calibrar con la validación escolar): bajo él el detector puede fallar de forma sistemática
+# aunque el ruido aleatorio parezca bajo.
+PISO_ALTURA_CUERPO = 0.10
+# Precisión medida (ADR-044), anclada al único error validado: el del piloto frente a Kinovea (MAE por cuadro).
+#   aviso: el error aleatorio al 95 % (2 DE) supera el error del piloto -> la tolerancia de la comparación se amplía.
+#   falla: el error aleatorio de un cuadro (1 DE) ya iguala todo el error del piloto -> el video es peor que la
+#          condición validada y no se compara con la referencia.
+ERROR_PILOTO_GRADOS = max(ERROR_METODO_PILOTO_GRADOS.values())
 MAX_PCT_CORTES_BORDE = 25.0    # aviso si más de este % de cuadros tiene el cuerpo cortado
 RAZON_VISTA_FRONTAL = 0.70     # separación de hombros / largo del tronco; sobre esto, vista no lateral
 MIN_CUADROS_CON_POSE_PCT = 50.0
@@ -68,12 +79,14 @@ def _mediana(valores):
     return float(np.median(valores)) if valores else None
 
 
-def evaluar_calidad_video(tecnica, medidas, tasa_pose_pct):
+def evaluar_calidad_video(tecnica, medidas, tasa_pose_pct, precision=None):
     """
     tecnica: width, height, fps, fps_valido (bool), duracion_s
     medidas: lista de dicts de `medidas_cuadro` (solo cuadros muestreados)
     tasa_pose_pct: % de cuadros muestreados con pose detectada
+    precision: resultado de `precision_medida.estimar_precision` (ADR-044) o None
     """
+    precision_medida = bool(precision and precision.get("disponible"))
     ch = []
     lado = min(tecnica.get("width") or 0, tecnica.get("height") or 0)
     est = "falla" if lado < MIN_LADO_CORTO_PX else ("aviso" if lado < AVISO_LADO_CORTO_PX else "ok")
@@ -126,11 +139,33 @@ def evaluar_calidad_video(tecnica, medidas, tasa_pose_pct):
     if alt is None:
         ch.append(_chequeo("tamano_atleta", "sin_datos", None, f">={AVISO_ALTURA_CUERPO}", "Sin cuerpo detectado para medir su tamaño."))
     else:
-        est = "falla" if alt < MIN_ALTURA_CUERPO else ("aviso" if alt < AVISO_ALTURA_CUERPO else "ok")
+        # Con la precisión medida, el tamaño solo falla bajo el piso de seguridad; sin ella, se mantiene el mínimo de diseño.
+        minimo = PISO_ALTURA_CUERPO if precision_medida else MIN_ALTURA_CUERPO
+        est = "falla" if alt < minimo else ("aviso" if alt < AVISO_ALTURA_CUERPO else "ok")
+        if est == "ok":
+            msg = "Tamaño del atleta en el encuadre."
+        elif est == "aviso" and precision_medida and alt < MIN_ALTURA_CUERPO:
+            msg = ("El atleta se ve pequeño. Su efecto en los ángulos se midió en este video (ver «Precisión medida»), "
+                   "pero un atleta tan pequeño está fuera de la condición validada frente a Kinovea.")
+        else:
+            msg = "El atleta se ve muy pequeño: los ángulos son poco precisos."
         ch.append(_chequeo("tamano_atleta", est, round(alt, 2),
-                           f">={AVISO_ALTURA_CUERPO} del alto del cuadro (mínimo {MIN_ALTURA_CUERPO})",
-                           "Tamaño del atleta en el encuadre." if est == "ok" else "El atleta se ve muy pequeño: los ángulos son poco precisos.",
+                           f">={AVISO_ALTURA_CUERPO} del alto del cuadro (mínimo {minimo})", msg,
                            None if est == "ok" else "Acercar la cámara o recortar de modo que el cuerpo ocupe al menos un tercio del alto."))
+
+    if precision_medida:
+        de = (precision.get("de_cuadro") or {}).get("rodilla_grados")
+        est = ("falla" if de > ERROR_PILOTO_GRADOS else "aviso" if 2 * de > ERROR_PILOTO_GRADOS else "ok")
+        ch.append(_chequeo("precision", est, de,
+                           f"error aleatorio de la rodilla por cuadro <={ERROR_PILOTO_GRADOS / 2:.1f}° "
+                           f"(máximo {ERROR_PILOTO_GRADOS:.1f}°, el error del piloto frente a Kinovea)",
+                           f"Precisión medida: ±{de:.1f}° por cuadro en la rodilla." if est == "ok" else
+                           (f"Precisión medida: ±{de:.1f}° por cuadro en la rodilla; la tolerancia de la comparación se "
+                            "amplía en la misma medida." if est == "aviso" else
+                            f"Precisión medida: ±{de:.1f}° por cuadro en la rodilla, mayor que todo el error del piloto: "
+                            "los puntos del cuerpo saltan demasiado entre cuadros."),
+                           None if est == "ok" else
+                           "Acercar la cámara, mejorar la luz y evitar el zoom digital: el esqueleto debe verse estable."))
 
     cort = [m["cortado"] for m in medidas if "cortado" in m]
     if not cort:

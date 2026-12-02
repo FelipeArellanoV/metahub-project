@@ -382,7 +382,7 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
          {session.analysis?.motivo && session.iptScore==null && <p>{readable(session.analysis.motivo)}</p>}
          <RegistroCarga sessionId={session.id} carga={session.carga} editable={current.athlete.canEdit}
           onSaved={carga=>setDetail(d=>d&&{...d,sessions:d.sessions.map(x=>x.id===session.id?{...x,carga}:x)})}/>
-         {session.analysis && <DetalleSesion analysis={session.analysis} idBase={'ses-'+session.id}/>}
+         {session.analysis && <DetalleSesion analysis={session.analysis} idBase={'ses-'+session.id} sessionId={session.id}/>}
         </div>
        </motion.details>
       ))}

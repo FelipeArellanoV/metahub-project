@@ -38,8 +38,8 @@ from calidad_video import medidas_cuadro, evaluar_calidad_video, evaluar_datos_o
 from metrics_engine import compute_biomechanical_metrics, calculate_angle, calculate_ipt_evaluation, calculate_ipt_referenciado, classify_kinematic_sector, calcular_simetria_sesion, resumir_articulaciones
 from cinematica_eventos import analizar_cinematica_eventos
 import zoom_corredor as zc
-from camara_lenta import leer_capture_fps, decidir_factor, revisar_con_frecuencia
-from nivel_analisis import evaluar_nivel, aplicar_control_de_calidad
+from camara_lenta import leer_capture_fps, decidir_factor, revisar_con_frecuencia, sospechar_camara_lenta
+from nivel_analisis import evaluar_nivel, aplicar_control_de_calidad, retirar_comparaciones
 
 # Inicialización de la aplicación FastAPI
 app = FastAPI(
@@ -207,7 +207,45 @@ def planificar_tramo(video_source, fps, width, height, total_frames, processing_
             f += 1
     finally:
         cap.release()
-    return zc.planificar(detecciones, width, height, fps, total_frames if total_frames > 0 else f)
+    plan = zc.planificar(detecciones, width, height, fps, total_frames if total_frames > 0 else f)
+    if plan is None:
+        plan = planificar_en_mosaico(pose_detector, video_source, fps, width, height, total_frames, processing_limit)
+    return plan
+
+
+def planificar_en_mosaico(pose_detector, video_source, fps, width, height, total_frames, processing_limit):
+    """Respaldo de la planificación (ADR-045): busca a las personas en piezas superpuestas y ampliadas del cuadro.
+    Las detecciones se devuelven al cuadro completo y pasan por las mismas pistas que la búsqueda normal."""
+    piezas = zc.mosaico(width, height)
+    paso = max(1, int(round(fps / zc.PLAN_HZ_MOSAICO)))
+    cap = cv2.VideoCapture(video_source)
+    detecciones, f, i = [], 0, 0
+    try:
+        while cap.isOpened() and f < processing_limit:
+            if not cap.grab():
+                break
+            if f % paso == 0:
+                ok, frame = cap.retrieve()
+                if not ok:
+                    break
+                for (ax, ay, bx, by) in piezas:
+                    for lmc in _detectar_todas(pose_detector, _reducir(frame[ay:by, ax:bx], RECORTE_LADO_MAX)):
+                        lm = [_PuntoPose((ax + p.x * (bx - ax)) / width, (ay + p.y * (by - ay)) / height,
+                                         getattr(p, "visibility", 0), getattr(p, "presence", 1)) for p in lmc]
+                        try:
+                            cx, arriba, abajo = zc.medidas_deteccion(lm, width, height)
+                            detecciones.append({"f": f, "i": i, "cx": cx, "arriba": arriba, "abajo": abajo})
+                        except (IndexError, AttributeError):
+                            pass
+                i += 1
+            f += 1
+    finally:
+        cap.release()
+    plan = zc.planificar(zc.fusionar_duplicados(detecciones), width, height, fps,
+                         total_frames if total_frames > 0 else f)
+    if plan is not None:
+        plan["busqueda"] = "mosaico"
+    return plan
 
 
 class KeypointsPayload(BaseModel):
@@ -647,14 +685,23 @@ async def process_video(
         calidad_video = evaluar_calidad_video(
             {"width": width, "height": height, "fps": fps,
              "fps_valido": bool(raw_fps and 1.0 <= raw_fps <= 240.0), "duracion_s": duration_sec},
-            medidas_calidad, _tasa_pose)
+            medidas_calidad, _tasa_pose, cinematica.get("precision"))   # precisión medida en el video (ADR-044)
+        # Cámara lenta no indicada (ADR-047): con los tiempos equivocados, nada se compara con la referencia.
+        _sospecha_lenta = sospechar_camara_lenta(verificacion_factor, cuadros_evento, factor_camara_lenta)
+        if _sospecha_lenta:
+            cinematica["sospecha_camara_lenta"] = _sospecha_lenta
+            retirar_comparaciones(cinematica["comparacion"],
+                                  _sospecha_lenta["motivo"] + f" Indica el factor (probablemente ×{_sospecha_lenta['factor_probable']}).")
         _retiradas_por_calidad = aplicar_control_de_calidad(cinematica["comparacion"], calidad_video)
         _frec = ((cinematica.get("variables") or {}).get("frecuencia_paso_hz") or {}).get("media")
         revisar_con_frecuencia(verificacion_factor, _frec, factor_camara_lenta, cinematica.get("conteo_pasos"))
         # La simetría por rango de movimiento usa los rótulos izquierda/derecha de MediaPipe, que no son fiables
         # en vista lateral; el IPT v2 solo usa la simetría por pasos alternos (ADR-023).
         ipt_eval = calculate_ipt_referenciado(cinematica["comparacion"], cinematica.get("pasos"))
-        if _retiradas_por_calidad and ipt_eval.get("ipt_score") is None:
+        if _sospecha_lenta and ipt_eval.get("ipt_score") is None:
+            ipt_eval["motivo"] = ("Sin IPT: el video parece estar en cámara lenta sin el factor indicado; confirma el "
+                                  f"factor con «Reanalizar» (probablemente ×{_sospecha_lenta['factor_probable']}).")
+        elif _retiradas_por_calidad and ipt_eval.get("ipt_score") is None:
             ipt_eval["motivo"] = ("Sin IPT: la calidad del video es insuficiente para comparar con la referencia ("
                                   + " ".join(c["mensaje"] for c in calidad_video["chequeos"] if c["estado"] == "falla")
                                   + "). Revisa «Qué se pudo medir» para saber cómo mejorar la toma.")

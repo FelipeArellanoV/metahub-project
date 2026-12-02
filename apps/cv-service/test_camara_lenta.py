@@ -83,3 +83,61 @@ def test_frecuencia_revela_un_factor_equivocado():
     assert info["consistente"] is True and not info["advertencias"]
     cl.revisar_con_frecuencia(info, None, 1.0, 0)
     assert info["consistente"] is None
+
+
+# ------------------------------------------------------------------------------- ADR-047
+
+def _info():
+    return {"origen": "indicado", "advertencias": []}
+
+
+def _lento(cuadros, factor):
+    """El mismo corredor visto en un archivo en cámara lenta: cada instante dura `factor` veces más."""
+    return [{"t": c["t"] * factor, "kp": c["kp"]} for c in cuadros]
+
+
+def test_sospecha_camara_lenta_sin_factor_y_sugiere_x4():
+    from camara_lenta import sospechar_camara_lenta
+    from test_cinematica_eventos import corredor
+    info = _info()
+    s = sospechar_camara_lenta(info, _lento(corredor(fs=120.0, dur=3.0), 4.0)[::4], 1.0)   # archivo a 30 c/s
+    assert s is not None and s["factor_probable"] == 4 and s["paso_s"] >= 0.65
+    assert info["sospecha_camara_lenta"] is s and info["consistente"] is False and "×4" in info["advertencias"][-1]
+
+
+def test_tiempo_real_no_es_sospechoso():
+    from camara_lenta import sospechar_camara_lenta
+    from test_cinematica_eventos import corredor
+    assert sospechar_camara_lenta(_info(), corredor(fs=30.0, dur=4.0), 1.0) is None
+
+
+def test_con_factor_indicado_o_metadato_no_se_revisa():
+    from camara_lenta import sospechar_camara_lenta
+    from test_cinematica_eventos import corredor
+    lento = _lento(corredor(fs=120.0, dur=3.0), 4.0)[::4]
+    assert sospechar_camara_lenta(_info(), lento, 4.0) is None
+    assert sospechar_camara_lenta({"origen": "metadato", "advertencias": []}, lento, 1.0) is None
+
+
+def test_sospecha_retira_la_comparacion_y_los_aspectos():
+    from camara_lenta import sospechar_camara_lenta
+    from cinematica_eventos import analizar_cinematica_eventos
+    from nivel_analisis import retirar_comparaciones, evaluar_nivel
+    from test_cinematica_eventos import corredor
+    lento = _lento(corredor(fs=120.0, dur=3.0), 4.0)[::4]
+    cin = analizar_cinematica_eventos(lento, 30.0)
+    s = sospechar_camara_lenta(_info(), lento, 1.0)
+    cin["sospecha_camara_lenta"] = s
+    retirar_comparaciones(cin["comparacion"], s["motivo"])
+    assert all(c["estado"] == "no_comparable" and "z" not in c for c in cin["comparacion"].values())
+    n = evaluar_nivel(cin, {"apta_para_analisis": True, "chequeos": []}, {}, {}, 100)
+    assert n["nivel"] == "descriptivo" and n["aspectos_a_revisar"] == []
+    assert "cámara lenta" in n["resumen"] and "×4" in n["para_mejorar"][0]
+
+
+def test_video_acelerado_con_x1_se_informa_como_camara_rapida():
+    from camara_lenta import revisar_con_frecuencia
+    info = revisar_con_frecuencia({"advertencias": []}, 9.5, 1.0, 6)
+    assert info["consistente"] is False and "acelerado" in info["advertencias"][0]
+    info = revisar_con_frecuencia({"advertencias": []}, 9.5, 4.0, 6)
+    assert "demasiado alto" in info["advertencias"][0]

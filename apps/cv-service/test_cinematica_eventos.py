@@ -306,3 +306,36 @@ def test_contacto_y_despegue_caen_en_cuadros_medidos():
     medidos = {round(c["t"], 2) for c in cuadros if "left_ankle" in c["kp"] and "right_ankle" in c["kp"]}   # la salida redondea a 2 decimales
     for p in r["pasos"]:
         assert round(p["t_contacto"], 2) in medidos and round(p["t_despegue"], 2) in medidos
+
+
+# ------------------------------------------------------------------------------- ADR-046
+
+def _mover(cuadros, f):
+    """Aplica f(t, nombre, [x, y]) -> [x, y] a todos los puntos."""
+    return [{"t": c["t"], "kp": {k: f(c["t"], k, list(v)) for k, v in c["kp"].items()}} for c in cuadros]
+
+
+def test_pie_lejano_apoya_mas_arriba_en_la_imagen_igual_se_detectan_ambas_piernas():
+    # Cámara sobre la cadera: el pie lejano (derecho) apoya 7 % del largo de pierna más arriba en la imagen.
+    base = analizar_cinematica_eventos(corredor(), 120.0)
+    dy = 0.07 * (LT + LS)
+    lejano = _mover(corredor(), lambda t, k, p: [p[0], p[1] - dy] if k.startswith("right_") and
+                    k.split("_", 1)[1] in ("ankle", "heel", "foot_index") else p)
+    r = analizar_cinematica_eventos(lejano, 120.0)
+    assert r["conteo_pasos"] == base["conteo_pasos"], (r["conteo_pasos"], base["conteo_pasos"])
+    assert r["regularidad"]["regular"]
+    assert abs(r["variables"]["frecuencia_paso_hz"]["media_global"] - 1 / 0.22) < 0.15
+
+
+def test_suelo_inclinado_en_la_imagen():
+    # El carril sube 40 px por segundo en la imagen (cámara algo inclinada).
+    r = analizar_cinematica_eventos(_mover(corredor(), lambda t, k, p: [p[0], p[1] - 40.0 * t]), 120.0)
+    assert r["regularidad"]["regular"] and abs(r["variables"]["frecuencia_paso_hz"]["media_global"] - 1 / 0.22) < 0.15
+
+
+def test_apoyo_mas_corto_que_el_minimo_no_cuenta():
+    from cinematica_eventos import MIN_APOYO_S
+    # Apoyos sintéticos de 0,04 s (el pie roza el suelo en el vuelo): ninguno debe contarse como contacto.
+    r = analizar_cinematica_eventos(corredor(apoyo=0.04 / 0.44), 120.0)
+    assert MIN_APOYO_S >= 0.06
+    assert all(p["tiempo_apoyo_s"] >= MIN_APOYO_S for p in r.get("pasos", []))

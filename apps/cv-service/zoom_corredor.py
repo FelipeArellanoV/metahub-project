@@ -32,6 +32,15 @@ ZOOM_MIN = 1.25              # un zoom menor no vale la pena
 RECORTE_ALTO_MIN_PX = 160    # recorte mínimo (px del video original)
 DESVIO_MAX_ALTURAS = 1.5     # detección descartada si su cadera se aleja más de esto (en alturas de cuerpo) de la pista
 VENTANA_SUAVIZADO = 9        # cuadros de planificación para suavizar la posición horizontal del recorte
+# ADR-045: el recorte del zoom nunca es más apaisado que 16:9. En un video muy ancho (p. ej. 1280×210) un recorte con
+# la proporción del cuadro sería otra franja delgada, y el detector, que trabaja con una imagen cuadrada, vería al
+# atleta igual de chico.
+ASPECTO_RECORTE_MAX = 16 / 9
+# Búsqueda en mosaico (ADR-045): si en el cuadro completo no se encuentra a ningún corredor, la planificación se repite
+# sobre piezas cuadradas superpuestas, ampliadas. Solo como respaldo: cuesta ~10-20 detecciones por cuadro.
+PLAN_HZ_MOSAICO = 10.0
+MOSAICO_LADO_MIN = 160       # px del video original
+MOSAICO_SOLAPE = 0.5
 
 
 def medidas_deteccion(lm, width, height):
@@ -106,17 +115,46 @@ def planificar(detecciones, width, height, fps_archivo, total_cuadros):
         "recorte": None, "zoom": 1.0,
         "detecciones_pista": len(corredor),
     }
-    if height and alto_cuerpo / height < ZOOM_ALTURA_MAX:
+    # Tamaño relativo al que ve el detector: en un cuadro más apaisado que 16:9 se mide contra el alto de un 16:9 del
+    # mismo ancho (ADR-045); en los demás, igual que antes, contra el alto del cuadro.
+    alto_ref = height if not width or width / height <= ASPECTO_RECORTE_MAX else width / ASPECTO_RECORTE_MAX
+    if height and alto_cuerpo / alto_ref < ZOOM_ALTURA_MAX:
         ch = max(RECORTE_ALTO_MIN_PX, alto_cuerpo / ZOOM_ALTURA_OBJETIVO, (abajo - arriba) * 1.15)
         ch = min(float(height), ch)
-        cw = min(float(width), ch * width / height)
-        ch = cw * height / width
-        zoom = height / ch
+        aspecto = min(width / height, ASPECTO_RECORTE_MAX)
+        cw = min(float(width), ch * aspecto)
+        ch = cw / aspecto
+        # Ampliación que ve el detector (imagen cuadrada): lado mayor del cuadro / lado mayor del recorte. En 16:9 es
+        # igual a alto / alto del recorte; en una franja ancha es mucho mayor.
+        zoom = max(width, height) / max(cw, ch)
         if zoom >= ZOOM_MIN:
             cy = float(np.clip((arriba + abajo) / 2 - ch / 2, 0, height - ch))
             plan["recorte"] = (int(round(cw)), int(round(ch)), int(round(cy)))
             plan["zoom"] = round(zoom, 2)
     return plan
+
+
+def mosaico(width, height):
+    """Piezas cuadradas (x0, y0, x1, y1) que cubren el cuadro con solape; lado = la mitad del lado corto (mín. 160 px)."""
+    lado = int(min(min(width, height), max(MOSAICO_LADO_MIN, min(width, height) // 2)))
+    paso = max(1, int(lado * (1 - MOSAICO_SOLAPE)))
+    def posiciones(total):
+        xs = list(range(0, max(1, total - lado + 1), paso))
+        if xs[-1] + lado < total:
+            xs.append(total - lado)
+        return xs
+    return [(x, y, x + lado, y + lado) for y in posiciones(height) for x in posiciones(width)]
+
+
+def fusionar_duplicados(detecciones):
+    """Una misma persona puede aparecer en dos piezas solapadas: se conserva una detección por persona y cuadro
+    (dos detecciones del mismo cuadro con la cadera a menos de media altura de cuerpo son la misma persona)."""
+    out = []
+    for d in detecciones:
+        alto = max(d["abajo"] - d["arriba"], 1.0)
+        if not any(o["i"] == d["i"] and abs(o["cx"] - d["cx"]) < 0.5 * alto for o in out):
+            out.append(d)
+    return out
 
 
 def en_tramo(plan, f):
@@ -154,8 +192,11 @@ def resumen(plan, fps_archivo, cuadros_tramo, detectados_tramo):
         "cuadros_analizados_en_tramo": cuadros_tramo,
         "cuadros_con_corredor": detectados_tramo,
         "zoom_busqueda": plan["zoom"] if plan["recorte"] else None,
+        "busqueda": plan.get("busqueda", "cuadro_completo"),
         "altura_cuerpo_fraccion": round(plan["fraccion_alto"], 3) if plan["fraccion_alto"] is not None else None,
         "nota": ("Solo se analiza el tramo en que el corredor está en el cuadro. "
+                 + ("El corredor se encontró buscándolo por partes de la imagen (se ve pequeño). "
+                    if plan.get("busqueda") == "mosaico" else "")
                  + ("El zoom solo ayuda a encontrar al atleta: no agrega detalle a la imagen, y el tamaño del "
                     "atleta se evalúa sobre el cuadro original." if plan["recorte"] else "")).strip(),
     }

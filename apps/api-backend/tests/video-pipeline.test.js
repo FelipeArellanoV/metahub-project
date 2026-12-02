@@ -39,7 +39,7 @@ function setup({consent=true,cv='ok',consentRows=[]}={}){
   if(q.startsWith('UPDATE sessions SET video_url')){db.sessions.find(s=>s.id===p[1]).video_url=p[0];return{rows:[]};}
   if(q.startsWith('INSERT INTO athlete_video_uploads')){
    const u={id:p[0],user_id:p[1],athlete_id:p[2],session_id:p[3],request_id:p[4],stored_name:p[5],original_name:p[6],mime:p[7],
-    status:'queued',requested_by:p[1],attempts:0,next_attempt_at:now(),error:null,process_key:null,started_at:null};
+    status:'queued',requested_by:p[1],attempts:0,next_attempt_at:now(),error:null,process_key:null,started_at:null,slow_motion_factor:p[10]};
    db.uploads.push(u);return{rows:[u]};
   }
   // Cola: fallar trabajos abandonados sin intentos restantes
@@ -66,6 +66,10 @@ function setup({consent=true,cv='ok',consentRows=[]}={}){
    if(!u)return{rows:[]};
    Object.assign(u,{status:'queued',attempts:0,error:null,process_key:null,next_attempt_at:now(),requested_by:p[1]});
    return{rows:[{id:u.id,session_id:u.session_id,status:u.status}]};
+  }
+  if(q.startsWith('UPDATE athlete_video_uploads SET slow_motion_factor=$1')){
+   const u=db.uploads.find(x=>x.id===p[1]&&['uploaded','failed','completed'].includes(x.status));
+   if(u)u.slow_motion_factor=p[0];return{rows:[],rowCount:u?1:0};
   }
   if(q.startsWith('SELECT id,session_id,status,error FROM athlete_video_uploads WHERE id=$1'))return{rows:db.uploads.filter(u=>u.id===p[0])};
   if(q.includes('FROM athlete_video_uploads WHERE id=$1'))return{rows:db.uploads.filter(u=>u.id===p[0])};
@@ -95,9 +99,10 @@ function setup({consent=true,cv='ok',consentRows=[]}={}){
  const queue=createVideoQueue({pool,processJob:controller.processJob,maxAttempts:3,backoffSeconds:30,logger:{log(){},error(){}}});
  return{handle:controller.handle,controller,queue,db,storage,state,errors,avisos,notified:()=>notified};
 }
-async function call(handle,user,url,method,body){
+async function call(handle,user,url,method,body,json){
  const req=Readable.from(body?[body]:[]);
  Object.assign(req,{user,url,method,headers:{'content-type':'video/mp4','content-length':String(body?body.length:0)}});
+ if(json!==undefined)req.body=json;
  const res={statusCode:200,headers:{},setHeader(k,v){this.headers[k]=v;},status(n){this.statusCode=n;return this;},json(d){this.data=d;return this;}};
  await handle(req,res);return res;
 }
@@ -204,4 +209,24 @@ test('Estado: el historial y el estado del análisis informan en cola / analizan
 });
 test('Cola: la espera entre reintentos automáticos crece (30 s, 60 s, 120 s)',()=>{
  assert.deepEqual([1,2,3].map(n=>backoffSeconds(n,30)),[30,60,120]);
+});
+
+test('ADR-047: el entrenador confirma el factor de cámara lenta y el mismo video se reanaliza con él',async()=>{
+ const s=setup();await call(s.handle,COACH,UP,'POST',VIDEO);
+ assert.equal(await s.queue.runOne(),true);
+ assert.equal(s.db.uploads[0].status,'completed');
+ const r=await call(s.handle,COACH,'/api/videos/1/analyze-pose','POST',null,{factor_camara_lenta:4});
+ assert.equal(r.statusCode,202);assert.equal(r.data.status,'queued');
+ assert.equal(s.db.uploads[0].slow_motion_factor,4,'el factor confirmado queda guardado para el nuevo análisis');
+});
+test('ADR-047: un factor no permitido se rechaza (400) y no cambia nada',async()=>{
+ const s=setup();await call(s.handle,COACH,UP,'POST',VIDEO);await s.queue.runOne();
+ const antes=s.db.uploads[0].slow_motion_factor;
+ const r=await call(s.handle,COACH,'/api/videos/1/analyze-pose','POST',null,{factor_camara_lenta:3});
+ assert.equal(r.statusCode,400);assert.equal(s.db.uploads[0].slow_motion_factor,antes);assert.equal(s.db.uploads[0].status,'completed');
+});
+test('ADR-047: mientras el video está en cola no se cambia el factor (409)',async()=>{
+ const s=setup();await call(s.handle,COACH,UP,'POST',VIDEO);
+ const r=await call(s.handle,COACH,'/api/videos/1/analyze-pose','POST',null,{factor_camara_lenta:4});
+ assert.equal(r.statusCode,409);assert.notEqual(s.db.uploads[0].slow_motion_factor,4);
 });

@@ -69,3 +69,43 @@ def test_en_tramo_y_resumen():
     r = zc.resumen(plan, FPS, 60, 57)
     assert r["aplicado"] and r["zoom_busqueda"] and r["cuadros_con_corredor"] == 57
     assert "no agrega detalle" in r["nota"]
+
+
+# ------------------------------------------------------------------------------- ADR-045
+
+def test_mosaico_cubre_el_cuadro_con_solape():
+    piezas = zc.mosaico(W, H)
+    assert all(x1 - x0 == y1 - y0 == 360 for x0, y0, x1, y1 in piezas)
+    assert min(p[0] for p in piezas) == 0 and max(p[2] for p in piezas) == W
+    assert min(p[1] for p in piezas) == 0 and max(p[3] for p in piezas) == H
+    # franja muy ancha (1280×210): piezas cuadradas del alto disponible, a lo ancho
+    franja = zc.mosaico(1280, 210)
+    assert all(x1 - x0 == y1 - y0 == 160 for x0, y0, x1, y1 in franja)
+    assert max(p[2] for p in franja) == 1280 and max(p[3] for p in franja) == 210
+
+
+def test_fusiona_la_misma_persona_vista_en_dos_piezas():
+    d = [det(5, 400.0), det(5, 410.0), det(5, 900.0), det(6, 420.0)]
+    f = zc.fusionar_duplicados(d)
+    assert [(x["i"], x["cx"]) for x in f] == [(5, 400.0), (5, 900.0), (6, 420.0)]
+
+
+def test_recorte_no_es_mas_apaisado_que_16_9_en_un_video_franja():
+    plan = zc.planificar([dict(x, arriba=80.0, abajo=120.0) for x in corredor(alto=40.0)], 1280, 210, FPS, 140)
+    assert plan is not None and plan["recorte"] is not None
+    cw, ch, _ = plan["recorte"]
+    assert cw / ch <= 16 / 9 + 0.01
+    assert plan["zoom"] > 4          # el detector ve al atleta >4 veces más grande que en la franja completa
+
+
+def test_resumen_informa_la_busqueda_en_mosaico():
+    plan = zc.planificar(corredor(alto=90.0), W, H, FPS, 140)
+    plan["busqueda"] = "mosaico"
+    r = zc.resumen(plan, FPS, 10, 9)
+    assert r["busqueda"] == "mosaico" and "por partes" in r["nota"]
+
+
+def test_en_una_franja_un_atleta_de_un_tercio_del_alto_igual_recibe_zoom():
+    # 70 px en 1280×210 es 33 % del alto, pero para el detector (imagen cuadrada) es tan chico como 10 % de un 720p.
+    plan = zc.planificar([dict(x, arriba=70.0, abajo=140.0) for x in corredor(alto=70.0)], 1280, 210, FPS, 140)
+    assert plan["recorte"] is not None and plan["zoom"] > 3

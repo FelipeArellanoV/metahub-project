@@ -374,7 +374,21 @@ async function listUploads(req, res, url, p) {
 async function sessionVideo(req, res, p, sessionId, action) {
   const row = (await p.query('SELECT * FROM athlete_video_uploads WHERE session_id=$1', [sessionId])).rows[0];
   if (!row) fail(404, 'Esta sesión no conserva un video original para superponer el esqueleto.');
-  if (action === 'analyze-pose') return res.status(202).json(await requeue(req, row, { allowCompleted: true }));
+  if (action === 'analyze-pose') {
+    // ADR-047: el entrenador puede confirmar el factor de cámara lenta (p. ej. el sugerido por la app) y reanalizar sin
+    // volver a subir el video. No se cambia mientras el video está en cola o analizándose, para que el resultado
+    // guardado nunca corresponda a un factor distinto del registrado.
+    const pedido = req.body && req.body.factor_camara_lenta;
+    if (pedido !== undefined && pedido !== null) {
+      const factor = Number(pedido);
+      if (!FACTORES_CAMARA_LENTA.includes(factor)) fail(400, 'Factor de cámara lenta no válido.');
+      await target(req, row.athlete_id);
+      const cambiado = await p.query(`UPDATE athlete_video_uploads SET slow_motion_factor=$1,updated_at=CURRENT_TIMESTAMP
+        WHERE id=$2 AND status IN ('uploaded','failed','completed')`, [factor, row.id]);
+      if (!cambiado.rowCount) fail(409, 'El video se está analizando; espera a que termine para cambiar el factor.');
+    }
+    return res.status(202).json(await requeue(req, row, { allowCompleted: true }));
+  }
   await canRead(req, row.athlete_id);
   if (action === 'analysis-status') {
     return res.json({ uploadId: row.id, sessionId: row.session_id, status: statusOf(row), error: row.error, attempts: row.attempts });

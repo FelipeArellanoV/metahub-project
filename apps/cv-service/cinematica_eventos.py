@@ -34,16 +34,26 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from referencias import REFERENCIA_MAXIMA_VELOCIDAD, ERROR_METODO_PILOTO_GRADOS
+from precision_medida import estimar_precision, de_cuadro
 
 FS_MIN_DETECCION = 20.0     # por debajo no se intenta detectar pasos
 MIN_EVENTOS = 3             # pasos válidos mínimos por variable para comparar
 TOL_SUELO = 0.03            # tolerancia del contacto, en fracción del largo de pierna
+# ADR-046: búsqueda de apoyos en dos etapas. Con la cámara sobre la altura de la cadera, el pie lejano apoya en un punto
+# del suelo que en la imagen queda más arriba que el del pie cercano (6-8 % del largo de pierna en un video real). Con
+# un único nivel de suelo y la tolerancia de 3 %, se perdían todos los apoyos de una pierna. Primero se buscan los
+# tramos de apoyo con una tolerancia amplia; luego contacto y despegue se fijan con el nivel de suelo de cada apoyo.
+TOL_SUELO_AMPLIA = 0.16        # el desfase medido llegó a 12-17 % con la cámara alta (cancha vista desde arriba)
+# La tolerancia del refinamiento no puede ser menor que el ruido del pie medido en el video (ADR-044): con la pierna de
+# ~100 px, 3 % son 3 px y el detector mueve el pie ±4 px dentro de un mismo apoyo.
+K_RUIDO_SUELO = 2.5
 MIN_PROMINENCIA = 0.03      # el punto más bajo de los pies debe subir al menos esto entre apoyos
 SALTO_NUEVO_APOYO = 0.25    # avance del pie de apoyo (fracción de pierna) que indica un apoyo nuevo
 MIN_AVANCE_CONTACTO = 0.05  # al tocar el suelo el pie está por delante de la cadera (fracción de pierna)
 MIN_APOYO_MEDIANO_S = 0.06  # apoyos más cortos indican que el pie no se detecta estable en el suelo
                             # (el mínimo publicado en velocistas es 0,087 s; Miyashiro et al., 2019)
-MIN_APOYO_S = 0.03
+MIN_APOYO_S = 0.06          # ADR-046: apoyo mínimo (con la resolución de un cuadro). Más corto es el pie pasando cerca
+                            # del suelo en el vuelo; el mínimo publicado en velocistas adultos es 0,087 s
 MAX_APOYO_S = 0.40
 PASO_MIN_S, PASO_MAX_S = 0.15, 0.50
 CV_PASO_MAX_PCT = 15.0      # variación máxima del tiempo de paso para aceptar la detección
@@ -59,6 +69,10 @@ Z_ALTERACION = 2.0
 # Ritmo mínimo para considerar que el video es un sprint. El mínimo publicado en velocistas adultos es
 # 4,17 pasos/s (Miyashiro et al., 2019); se deja margen para escolares. Valor de diseño, a calibrar.
 FRECUENCIA_MIN_SPRINT_HZ = 3.5
+# ADR-044: bajo 60 cuadros/s el extremo del recobro (rodilla mínima, muslo máximo) se refina con una parábola por
+# el cuadro extremo y sus vecinos. En el corredor sintético a 24 c/s quita un sesgo de ~1,5° (rodilla) y ~0,8°
+# (muslo); a 60 c/s o más, con ruido, no mejora, así que no se aplica.
+FS_MAX_INTERPOLACION = 60.0
 
 PUNTOS_PIE = ('heel', 'ankle', 'foot_index')
 PUNTOS_PIERNA = ('hip', 'knee', 'ankle', 'heel', 'foot_index')
@@ -120,6 +134,21 @@ def _cadera(kp) -> Optional[Tuple[float, float]]:
     return (float(np.mean([p[0] for p in h])), float(np.mean([p[1] for p in h]))) if h else None
 
 
+def _extremo(valores: List[float], indices: List[int], minimo: bool, refinar: bool) -> float:
+    """Mínimo (o máximo) de una serie; con `refinar`, vértice de la parábola por el extremo y sus dos vecinos,
+    solo si son cuadros consecutivos y el vértice cae entre ellos (ADR-044)."""
+    v = [(-x if not minimo else x) for x in valores]
+    k = int(np.argmin(v))
+    y = v[k]
+    if refinar and 0 < k < len(v) - 1 and indices[k - 1] == indices[k] - 1 and indices[k + 1] == indices[k] + 1:
+        den = v[k - 1] - 2 * v[k] + v[k + 1]
+        if den > 0:
+            d = 0.5 * (v[k - 1] - v[k + 1]) / den
+            if abs(d) <= 1.0:
+                y = v[k] - 0.25 * (v[k - 1] - v[k + 1]) * d
+    return y if minimo else -y
+
+
 def _rodilla(p) -> float:
     return _angulo(p['hip'], p['knee'], p['ankle'])
 
@@ -157,7 +186,8 @@ def _largo_pierna(cuadros: List[Dict[str, Any]]) -> Optional[float]:
 
 # ------------------------------------------------------------------------------- detección de apoyos
 
-def detectar_apoyos(t: np.ndarray, y_bajo: np.ndarray, x_rel: np.ndarray, largo: float) -> List[Dict[str, int]]:
+def detectar_apoyos(t: np.ndarray, y_bajo: np.ndarray, x_rel: np.ndarray, largo: float,
+                    ruido_px: Optional[float] = None) -> List[Dict[str, int]]:
     """Apoyos [contacto, despegue] a partir del punto más bajo de los pies.
 
     `y_bajo`: y del pie más bajo en cada cuadro (NaN sin detección). `x_rel`: avance de ese pie respecto
@@ -173,6 +203,10 @@ def detectar_apoyos(t: np.ndarray, y_bajo: np.ndarray, x_rel: np.ndarray, largo:
     y_bajo = _rellenar_huecos(y_bajo, hueco)
     x_rel = _rellenar_huecos(x_rel, hueco)
     valido = ~np.isnan(y_bajo)
+    # Pendiente del suelo en la imagen (ADR-046): con la cámara algo inclinada o en perspectiva, el carril no es
+    # horizontal y el pie de apoyo sube o baja a medida que el atleta avanza. Se quita esa tendencia lineal antes de
+    # estimar el suelo; si no, en la ventana móvil los apoyos del lado "alto" quedan fuera de la tolerancia.
+    y_bajo = _quitar_pendiente_del_suelo(t, y_bajo, medido)
     # Nivel del suelo local: percentil alto del pie más bajo en una ventana móvil (admite que la cámara
     # suba o baje al seguir al atleta). Solo con cuadros medidos.
     suelo = np.full(n, np.nan)
@@ -182,7 +216,7 @@ def detectar_apoyos(t: np.ndarray, y_bajo: np.ndarray, x_rel: np.ndarray, largo:
         ventana = (np.abs(t - t[i]) <= VENTANA_SUELO_S / 2) & medido
         if ventana.any():
             suelo[i] = np.percentile(y_bajo[ventana], 90)
-    en_suelo = valido & (y_bajo >= suelo - TOL_SUELO * largo)
+    en_suelo = valido & (y_bajo >= suelo - TOL_SUELO_AMPLIA * largo)
     en_suelo = _cerrar_huecos(en_suelo, hueco)
 
     # Tramos consecutivos en el suelo (un hueco sin detección mayor que HUECO_MAX_S corta el tramo).
@@ -207,13 +241,17 @@ def detectar_apoyos(t: np.ndarray, y_bajo: np.ndarray, x_rel: np.ndarray, largo:
                 apoyos.append([ini, k - 1])
                 ini = k
         apoyos.append([ini, b])
+    tol_refinado = max(TOL_SUELO * largo, K_RUIDO_SUELO * (ruido_px or 0.0))
+    apoyos = [_refinar_apoyo(y_bajo, a, b, tol_refinado) for a, b in apoyos]
     out = []
     for a, b in apoyos:
         # Debe estar acotado por cuadros detectados fuera del suelo (no por el borde ni por un hueco).
         if a == 0 or b == n - 1 or not valido[a - 1] or not valido[b + 1]:
             continue
         dur = t[b] - t[a]
-        if dur > MAX_APOYO_S:
+        # Duración del apoyo contando el cuadro final (como tiempo_apoyo_s). Más corto que MIN_APOYO_S es el pie
+        # pasando cerca del suelo durante el vuelo, no un contacto (ADR-046).
+        if dur > MAX_APOYO_S or dur + dt < MIN_APOYO_S:
             continue
         # Un contacto inicial ocurre con el pie por delante de la cadera; si empieza con el pie bajo o detrás
         # de ella, es el final de un apoyo anterior o ruido de detección (ADR-023).
@@ -235,6 +273,45 @@ def detectar_apoyos(t: np.ndarray, y_bajo: np.ndarray, x_rel: np.ndarray, largo:
             continue
         out.append({"td": int(a), "to": int(b)})
     return out
+
+
+def _refinar_apoyo(y: np.ndarray, a: int, b: int, tolerancia_px: float) -> List[int]:
+    """Dentro del tramo [a, b] hallado con tolerancia amplia, contacto y despegue son el primer y el último cuadro en
+    que el pie queda a menos de `tolerancia_px` del suelo de ESE apoyo (percentil 90 de su y)."""
+    seg = y[a:b + 1]
+    if not np.any(~np.isnan(seg)):
+        return [a, b]
+    # Suelo del apoyo: percentil 90 y no el máximo, para que un solo cuadro con un salto del detector no lo fije.
+    piso = float(np.nanpercentile(seg, 90)) - tolerancia_px
+    # Primer y último cuadro del tramo en que el pie llega a su suelo. No se exige que todos los intermedios queden
+    # bajo el umbral: el punto más bajo del pie cambia al rodar del talón a la punta y el detector agrega ruido.
+    dentro = np.where(~np.isnan(seg) & (seg >= piso))[0]
+    return [a + int(dentro[0]), a + int(dentro[-1])]
+
+
+MIN_PUNTOS_PENDIENTE = 10
+MIN_DURACION_PENDIENTE_S = 0.3
+
+
+def _quitar_pendiente_del_suelo(t: np.ndarray, y: np.ndarray, medido: np.ndarray) -> np.ndarray:
+    """Resta a `y` la pendiente lineal de la envolvente inferior de los pies (la línea del suelo en la imagen),
+    conservando su nivel medio. Recta ajustada solo a los puntos más bajos (y mayor): se ajusta a todos, se
+    conservan los que quedan sobre la mediana de los residuos y se repite. Con suelo horizontal la pendiente es
+    ~0 y no cambia nada."""
+    ok = medido & ~np.isnan(y)
+    if ok.sum() < MIN_PUNTOS_PENDIENTE or t[ok].max() - t[ok].min() < MIN_DURACION_PENDIENTE_S:
+        return y
+    tt, yy = t[ok], y[ok]
+    sel = np.ones(len(tt), dtype=bool)
+    pendiente = 0.0
+    for _ in range(3):
+        if sel.sum() < MIN_PUNTOS_PENDIENTE // 2:
+            break
+        pendiente, ordenada = np.polyfit(tt[sel], yy[sel], 1)
+        res = yy - (pendiente * tt + ordenada)
+        sel = res >= np.median(res)
+    t0 = float(np.mean(tt))
+    return y - pendiente * (t - t0)
 
 
 def _rellenar_huecos(v: np.ndarray, max_largo: int) -> np.ndarray:
@@ -278,6 +355,8 @@ def analizar_cinematica_eventos(cuadros: List[Dict[str, Any]], fps_muestreo: flo
     """`cuadros`: [{'t': segundos reales, 'kp': {nombre: [x_px, y_px]}}] en orden, incluidos los sin detección."""
     out: Dict[str, Any] = {"metodo": "apoyos_por_pie_mas_bajo_sin_rotulos", "fs_muestreo": round(float(fps_muestreo), 1),
                            "valida": False, "variables": {}, "comparacion": {}}
+    # Precisión medida en el propio video (ADR-044): se informa aunque no se puedan detectar los pasos.
+    out["precision"] = estimar_precision(cuadros)
     if fps_muestreo < FS_MIN_DETECCION:
         out["motivo"] = f"Muestreo de {fps_muestreo:.0f} cuadros/s: insuficiente para detectar apoyos."
         return out
@@ -305,7 +384,8 @@ def analizar_cinematica_eventos(cuadros: List[Dict[str, Any]], fps_muestreo: flo
             y_bajo[i] = ps[k]['_y_pie']
             x_rel[i] = (ps[k]['_x_pie'] - cad[0]) * s / largo
 
-    depurado = depurar_apoyos(detectar_apoyos(t, y_bajo, x_rel, largo), t)
+    depurado = depurar_apoyos(detectar_apoyos(t, y_bajo, x_rel, largo,
+                                              (out.get("precision") or {}).get("ruido_px")), t)
     out["paso_dominante_s"] = depurado["paso_dominante_s"]
     out["contactos_descartados"] = depurado.get("contactos_descartados", 0)
     pasos: List[Dict[str, Any]] = []
@@ -333,7 +413,7 @@ def analizar_cinematica_eventos(cuadros: List[Dict[str, Any]], fps_muestreo: flo
         if a["tramo"] != b["tramo"]:
             continue
         dt = t[b['td']] - t[a['td']]
-        rod, mus = [], []
+        rod, mus, idx = [], [], []
         for i in range(a['td'], b['td']):
             ps = piernas[i]
             if len(ps) != 2:
@@ -345,9 +425,11 @@ def analizar_cinematica_eventos(cuadros: List[Dict[str, Any]], fps_muestreo: flo
             if libre:
                 rod.append(_rodilla(libre))
                 mus.append(_muslo(libre, s))
+                idx.append(i)
         if len(rod) >= 3:
-            b["rodilla_min_balanceo"] = min(rod)
-            b["muslo_max_elevacion"] = max(mus)
+            refinar = fps_muestreo < FS_MAX_INTERPOLACION
+            b["rodilla_min_balanceo"] = _extremo(rod, idx, True, refinar)
+            b["muslo_max_elevacion"] = _extremo(mus, idx, False, refinar)
         b["tiempo_paso_s"] = round(float(dt), 3)
         vuelo = t[b['td']] - t[a['to']] - 1.0 / fps_muestreo
         if vuelo > 0:
@@ -405,8 +487,9 @@ def analizar_cinematica_eventos(cuadros: List[Dict[str, Any]], fps_muestreo: flo
         (f"Ritmo de {frec:.2f} pasos/s, propio de un trote (un sprint supera {FRECUENCIA_MIN_SPRINT_HZ}): la "
          "referencia es de sprint a máxima velocidad y no se aplica. Si el video está en cámara lenta, "
          "indicar el factor." if frec is not None else "No se pudo medir el ritmo de paso.")}
+    out["interpolacion_extremos"] = fps_muestreo < FS_MAX_INTERPOLACION
     out["comparacion"] = comparar_con_referencia(variables, fps_muestreo, edad, True, out["regularidad"],
-                                                 out["apoyo_estable"], out["es_sprint"])
+                                                 out["apoyo_estable"], out["es_sprint"], out["precision"])
     out["valida"] = len(pasos) >= MIN_EVENTOS
     if not out["valida"]:
         out["motivo"] = f"Menos de {MIN_EVENTOS} apoyos detectados: grabar un tramo de carrera más largo."
@@ -498,8 +581,17 @@ VARIABLES_DE_INSTANTE = ("rodilla_contacto", "rodilla_despegue", "muslo_contacto
 def comparar_con_referencia(variables: Dict[str, Any], fs: float, edad: Optional[int],
                             sentido_conocido: bool, regularidad: Optional[Dict[str, Any]] = None,
                             apoyo_estable: Optional[Dict[str, Any]] = None,
-                            es_sprint: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """Compara la media del atleta con la referencia publicada, variable por variable."""
+                            es_sprint: Optional[Dict[str, Any]] = None,
+                            precision: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Compara la media del atleta con la referencia publicada, variable por variable.
+
+    Tolerancia (ADR-044): una diferencia solo se atribuye al atleta si supera el error del método. Ese error es el
+    mayor entre el del piloto frente a Kinovea (ángulos) y el error aleatorio de este video al 95 % (2 DE por
+    cuadro, medido con `precision_medida`). Así un video menos preciso exige diferencias mayores para declarar una
+    falla, en vez de rechazarse por un umbral fijo de tamaño.
+
+    Toda variable con valor medido lo informa en "observado" (valor, n, IC 95 % y ± del video), aunque no se
+    compare: lo usa el apartado "aspectos a revisar", que nunca se presenta como falla."""
     ref = REFERENCIA_MAXIMA_VELOCIDAD
     menor = isinstance(edad, int) and edad < ref["poblacion"]["edad_min"]
     out: Dict[str, Any] = {}
@@ -510,6 +602,11 @@ def comparar_con_referencia(variables: Dict[str, Any], fs: float, edad: Optional
                                 "definicion": r["definicion"]}
         media = v.get("media_global", v.get("media"))
         fs_min = r.get("fs_min", 0.0)
+        de_video = de_cuadro(precision, clave)
+        if media is not None and v.get("n"):
+            item["observado"] = {"valor": round(float(media), 2), "n": v["n"],
+                                 "ic95": v.get("ic95") if clave != "frecuencia_paso_hz" else None,
+                                 "error_video": round(2 * de_video, 1) if de_video is not None else None}
         if regularidad is not None and not regularidad.get("regular"):
             item.update(estado="no_comparable",
                         motivo="Apoyos detectados de forma irregular (pies tapados, apoyos perdidos o cámara "
@@ -530,15 +627,39 @@ def comparar_con_referencia(variables: Dict[str, Any], fs: float, edad: Optional
         else:
             dif = float(media) - r["media"]
             z = dif / r["de"]
-            err = _error_metodo(r["unidad"])
+            err_piloto = _error_metodo(r["unidad"])
+            err_video = round(2 * de_video, 1) if de_video is not None else None
+            candidatos = [e for e in (err_piloto, err_video) if e is not None]
+            err = max(candidatos) if candidatos else None
             item.update(valor=round(float(media), 2), n=v["n"], diferencia=round(dif, 2), z=round(z, 2),
-                        error_metodo=err)
+                        error_metodo=err, error_piloto=err_piloto, error_video=err_video,
+                        origen_tolerancia=(None if err is None else
+                                           "video" if err_video is not None and err == err_video and
+                                           (err_piloto is None or err_video > err_piloto) else "piloto"))
             # Límite de 2 DE en el sentido del alejamiento y el IC 95 % de la media de los pasos del atleta.
             limite = r["media"] + (Z_ALTERACION if dif > 0 else -Z_ALTERACION) * r["de"]
             ic = v.get("ic95") if clave != "frecuencia_paso_hz" else None
             if ic and len(ic) == 2:
                 item["ic95"] = ic
-            if abs(z) <= Z_ALTERACION:
+            # Para la frecuencia el IC de 1/T por paso no está centrado en la media global (1 / T medio), así que no se
+            # usa para la regla de ADR-029; su ancho sí mide la incertidumbre (ADR-046: a 30 c/s, ±1 cuadro por
+            # contacto es ±15 % en un paso de 0,2 s).
+            ic_inc = v.get("ic95") if clave == "frecuencia_paso_hz" else ic
+            semiancho = (ic_inc[1] - ic_inc[0]) / 2.0 if ic_inc and len(ic_inc) == 2 else None
+            if semiancho is not None and semiancho > Z_ALTERACION * r["de"]:
+                # ADR-044: si la media del atleta es tan incierta que su IC 95 % abarca más de ±2 DE de la
+                # referencia, no se la puede ubicar respecto de la referencia (ni dentro ni fuera). Se informa el
+                # valor observado, sin calificarlo ni usarlo en el IPT. Este criterio sale de los propios pasos:
+                # recoge el ruido del detector, la variación entre pasos y los contactos mal detectados.
+                item["estado"] = "no_comparable"
+                item["motivo"] = (f"Los pasos varían demasiado para ubicar al atleta respecto de la referencia: "
+                                  f"IC 95 % de ±{semiancho:.1f} {r['unidad']} con {v['n']} pasos (máximo ±"
+                                  f"{Z_ALTERACION * r['de']:.1f}, 2 DE de la referencia). Se necesitan más pasos o "
+                                  "una toma más precisa.")
+                item["incertidumbre_excesiva"] = True
+                item.pop("z", None)                 # sin z: no se presenta como desviación calificada
+                item.pop("diferencia", None)
+            elif abs(z) <= Z_ALTERACION:
                 item["estado"] = "dentro_de_referencia"
             elif err is not None and abs(dif) <= err:
                 item["estado"] = "dentro_del_error_del_metodo"

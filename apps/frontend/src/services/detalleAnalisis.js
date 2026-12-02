@@ -150,7 +150,8 @@ export function nivelAnalisis(analysis) {
   const avisos = [];
   if (tramo?.aplicado) {
     avisos.push('Se analizó el tramo en que el corredor está en la imagen (' + decimalesCl(String(tramo.inicio_s)) + '–' +
-      decimalesCl(String(tramo.fin_s)) + ' s)' + (num(tramo.zoom_busqueda) ? ', buscándolo con zoom ×' + decimalesCl(String(tramo.zoom_busqueda)) : '') + '.');
+      decimalesCl(String(tramo.fin_s)) + ' s)' + (num(tramo.zoom_busqueda) ? ', buscándolo con zoom ×' + decimalesCl(String(tramo.zoom_busqueda)) : '') +
+      (tramo.busqueda === 'mosaico' ? '. Se veía tan pequeño que hubo que encontrarlo por partes de la imagen' : '') + '.');
   }
   const desc3 = num(vi?.detecciones_descartadas_otra_persona);
   if (desc3) avisos.push(desc3 + (desc3 === 1 ? ' detección de otra persona se descartó.' : ' detecciones de otras personas se descartaron.'));
@@ -165,9 +166,30 @@ export function nivelAnalisis(analysis) {
       motivo: typeof c.motivo === 'string' ? decimalesCl(c.motivo) : null })),
     paraMejorar: (Array.isArray(n.para_mejorar) ? n.para_mejorar : []).filter(t => typeof t === 'string' && t),
     limitadoPorCalidad: n.limitado_por_calidad === true,
+    // ADR-044: desvíos observados que no se pudieron confirmar. Los instantes se pasan al tiempo del archivo de
+    // video (cámara lenta) para buscarlos en la reproducción.
+    aspectos: lista(n.aspectos_a_revisar).filter(a => num(a.valor) != null).map(a => {
+      const factor = num(vi?.factor_camara_lenta) || 1;
+      return {
+        variable: a.variable, etiqueta: a.etiqueta || GLOSARIO[a.variable]?.nombre || a.variable, unidad: a.unidad || '',
+        valor: num(a.valor), error: num(a.error_video), n: num(a.n), z: num(a.z),
+        refMedia: num(a.referencia?.media), refDe: num(a.referencia?.de),
+        lectura: typeof a.lectura === 'string' ? a.lectura : null,
+        motivo: typeof a.por_que_no_se_confirma === 'string' ? decimalesCl(a.por_que_no_se_confirma) : null,
+        momentos: (Array.isArray(a.momentos_s) ? a.momentos_s : []).map(num).filter(t => t != null).map(t => t * factor),
+        notaPoblacion: typeof a.nota_poblacion === 'string' ? a.nota_poblacion : null
+      };
+    }),
+    notaAspectos: typeof n.nota_aspectos === 'string' ? n.nota_aspectos : null,
+    // ADR-047: video en cámara lenta sin el factor indicado; el entrenador confirma el factor y se reanaliza.
+    sospechaLenta: obj(n.sospecha_camara_lenta) && [2, 4, 8].includes(num(n.sospecha_camara_lenta.factor_probable))
+      ? { factor: num(n.sospecha_camara_lenta.factor_probable), paso: num(n.sospecha_camara_lenta.paso_s) } : null,
+    fueraDeCondicion: (Array.isArray(n.fuera_de_condicion_validada) ? n.fuera_de_condicion_validada : [])
+      .filter(t => typeof t === 'string' && t).map(decimalesCl),
     descriptivo: desc ? {
       variables: lista(desc.variables).filter(v => num(v.valor) != null).map(v => ({ clave: v.clave, etiqueta: v.etiqueta, valor: num(v.valor), unidad: v.unidad || '', nota: typeof v.nota === 'string' ? decimalesCl(v.nota) : null })),
       precision: desc.precision || null,
+      errorRodilla: num(desc.error_rodilla_cuadro),
       nota: typeof desc.nota === 'string' ? decimalesCl(desc.nota) : null
     } : null,
     avisos

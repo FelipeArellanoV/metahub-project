@@ -149,17 +149,19 @@ def test_falla_confirmada_solo_si_el_ic_de_los_pasos_queda_fuera_de_2_de():
     """ADR-029: la media fuera de 2 DE no basta si la variación entre pasos no permite afirmarlo."""
     from cinematica_eventos import comparar_con_referencia
     from metrics_engine import calculate_ipt_referenciado
-    def comp(ic):
-        return comparar_con_referencia({"rodilla_min_balanceo": {"n": 6, "media": 60.0, "ic95": ic, "por_pierna": {}},
+    def comp(ic, media=60.0):
+        return comparar_con_referencia({"rodilla_min_balanceo": {"n": 6, "media": media, "ic95": ic, "por_pierna": {}},
                                         "muslo_max_elevacion": {"n": 6, "media": 70.0, "ic95": [68.0, 72.0]}},
                                        120.0, 15, True)
     # Límite de 2 DE: 31,6 + 2 · 5,6 = 42,8°. IC [55, 65] queda fuera: falla confirmada.
     firme = comp([55.0, 65.0])
     assert firme["rodilla_min_balanceo"]["estado"] == "alteracion"
-    # IC [38, 82] cruza el límite: no se afirma la falla, pero la variable sigue siendo comparable.
-    dudosa = comp([38.0, 82.0])
+    # IC [41, 55] (±7°) cruza el límite: no se afirma la falla, pero la variable sigue siendo comparable.
+    dudosa = comp([41.0, 55.0], media=48.0)
     assert dudosa["rodilla_min_balanceo"]["estado"] == "dentro_de_la_variabilidad_entre_pasos"
-    assert dudosa["rodilla_min_balanceo"]["ic95"] == [38.0, 82.0]
+    assert dudosa["rodilla_min_balanceo"]["ic95"] == [41.0, 55.0]
+    # ADR-044: un IC de ±22° (más de 2 DE de la referencia) ya no permite ubicar al atleta: no se compara.
+    assert comp([38.0, 82.0])["rodilla_min_balanceo"]["estado"] == "no_comparable"
     r = generar_recomendaciones(calculate_ipt_referenciado(dudosa), ARTIC_OK, VIDEO_OK, 15)
     assert r["hallazgos"] == [] and r["plan_correccion"] == []
     ipt_eval = calculate_ipt_referenciado(dudosa)

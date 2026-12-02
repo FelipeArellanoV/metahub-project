@@ -59,7 +59,7 @@ def test_para_mejorar_sale_de_lo_que_limito_el_video():
     r = na.evaluar_nivel(cin({"rodilla_contacto": "no_comparable"}, fs=30.0, pasos=2, regular=False),
                          CALIDAD_MALA, ARTIC, INPUTS, 60)
     textos = " ".join(r["para_mejorar"])
-    assert "cámara lenta" in textos and "5 o 6 m" in textos and "15 a 20 m" in textos
+    assert "cámara lenta" in textos and "7 u 8 m" in textos and "15 a 20 m" in textos
     r = na.evaluar_nivel(cin({"tiempo_apoyo_s": "dentro_de_referencia", "rodilla_contacto": "alteracion"}, fs=240.0, pasos=8),
                          CALIDAD_OK, ARTIC, INPUTS, 200)
     assert r["para_mejorar"] == []

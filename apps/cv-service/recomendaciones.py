@@ -156,7 +156,8 @@ def hallazgos_por_referencia(comparacion):
                 "fuente": "Miyashiro et al. (2019), velocistas adultos varones, 2D, máxima velocidad.",
                 "interpretacion": LECTURA.get((clave, v.get("sentido")), "") + " " +
                                   (v.get("nota_poblacion") or "") + " Hipótesis a verificar por el entrenador." +
-                                  ("" if v.get("error_metodo") is not None else
+                                  # El error frente a Kinovea es el del piloto; el error del video (ADR-044) no lo reemplaza.
+                                  ("" if (v["error_piloto"] if "error_piloto" in v else v.get("error_metodo")) is not None else
                                    " El error del método para esta variable aún no está medido frente a Kinovea."),
                 **_correccion(clave, v.get("sentido"))})
         bil = v.get("bilateral")
