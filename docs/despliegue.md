@@ -45,6 +45,8 @@ Diferencias de producción respecto de desarrollo:
 
 ## 2. Requisitos
 
+> **Memoria:** use un servidor con 8 GB de RAM o más. El servicio de visión puede usar varios GB con videos largos o con la búsqueda en mosaico. Con poca memoria libre, un análisis de ~1 min llegó a tardar 38 min en las pruebas del 02-12-2026.
+
 - Servidor Linux (Ubuntu 22.04/24.04 o similar) con **4 vCPU y 8 GB de RAM** como mínimo
   recomendado. El análisis con MediaPipe es intensivo en CPU.
 - Disco: unos 20 GB más el espacio para videos (hasta 50 MB por video) y respaldos.

@@ -110,3 +110,9 @@ El resto de este documento es el backlog original del 26-10-2026. Lo que cambió
   - [ ] **Tablas de Baremos FEDACHI:** Definir rangos IPT y percentiles específicos por categoría (Inicial, Estándar, Avanzado, Élite).
   - [ ] **Indicadores Visuales en UI:** Badges de categoría oficial en fichas de atletas y semáforos de percentil en los resultados de análisis de video.
 
+## Revisión de lanzamiento (02-12-2026)
+- [ ] **Python 3.11+ en el servicio de visión** para poder usar Pillow 13. `pip-audit` reporta vulnerabilidades en Pillow 12.3.0, que es lo máximo que admite Python 3.10.
+  - Riesgo aceptado para el lanzamiento: Pillow llega por MediaPipe (matplotlib) y el servicio no decodifica imágenes con él; los videos se leen con OpenCV/FFmpeg.
+  - Al actualizar, repetir el análisis de los 25 videos de prueba y comparar las mediciones antes de publicar.
+- [ ] **Compilar el APK 1.2.0 con la dirección del dominio definitivo** (`compilar-apk.sh https://<dominio> 1.2.0`). El 1.1.0 no tiene el nuevo inicio de sesión, el botón «Reanalizar» ni la guía actualizada.
+

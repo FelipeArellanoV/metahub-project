@@ -62,7 +62,7 @@ REFERENCIA_MAXIMA_VELOCIDAD = {
                                         "de": 3.6, "rango": [39.7, 56.9], "unidad": "%", "fs_min": 60.0,
                                         "requiere_sentido": True,
                                         "definicion": "Distancia horizontal cadera-pie / largo de pierna × 100. La "
-                                                      "referencia usa el 5.º metatarsiano; MetaHub, la punta del pie."},
+                                                      "referencia usa el 5.º metatarsiano; VeloPist, la punta del pie."},
         "distancia_relativa_despegue": {"etiqueta": "Pie por detrás de la cadera al despegue", "media": 72.4,
                                         "de": 3.9, "rango": [62.6, 83.0], "unidad": "%", "fs_min": 60.0,
                                         "requiere_sentido": True,
@@ -103,7 +103,7 @@ COMPARABILIDAD = {
         "metrica": "distancia cadera-pie, rodilla y muslo en el contacto inicial (por evento)",
         "referencia": "Miyashiro et al. (2019): 49,8 ± 3,6 % del largo de pierna; rodilla 152,3 ± 5,6°; muslo 33,0 ± 3,6°.",
         "comparable": "parcial",
-        "motivo": "Velocistas adultos varones; MetaHub usa la punta del pie y no el 5.º metatarsiano.",
+        "motivo": "Velocistas adultos varones; VeloPist usa la punta del pie y no el 5.º metatarsiano.",
     },
     "simetria": {
         "metrica": "diferencia izquierda-derecha de cada variable por evento, en DE de la referencia",
@@ -118,7 +118,7 @@ COMPARABILIDAD = {
 def _resolucion(valor_limite_de=None):
     """Texto sobre la capacidad del método para distinguir diferencias."""
     mae = max(ERROR_METODO_PILOTO_GRADOS.values())
-    return (f"En el piloto, el error medio de MetaHub frente a Kinovea fue de hasta {mae:.1f}°. "
+    return (f"En el piloto, el error medio de VeloPist frente a Kinovea fue de hasta {mae:.1f}°. "
             "Diferencias angulares menores que ese error no pueden atribuirse al atleta con certeza.")
 
 
@@ -129,7 +129,7 @@ def contexto_referencias(edad=None):
     return {
         "estado": "referencias_contextuales_no_normativas",
         "error_metodo": {
-            "fuente": "Piloto MetaHub vs Kinovea (informe Etapa 3)",
+            "fuente": "Piloto VeloPist (entonces MetaHub) vs Kinovea (informe Etapa 3)",
             "mae_grados": dict(ERROR_METODO_PILOTO_GRADOS),
             "lectura": _resolucion(),
         },
@@ -144,6 +144,6 @@ def contexto_referencias(edad=None):
                      "comparable." if en_rango else
                      "La edad del atleta (o su ausencia) queda fuera del rango del estudio de referencia."),
         },
-        "advertencia": "Las referencias no son un estándar de aprobación; los umbrales de MetaHub "
+        "advertencia": "Las referencias no son un estándar de aprobación; los umbrales de VeloPist "
                        "siguen siendo de diseño y están por calibrar con revisión profesional.",
     }

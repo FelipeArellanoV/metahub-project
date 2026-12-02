@@ -29,7 +29,11 @@ ERROR_ASUMIDO_GRADOS = 14.64
 def leer(ruta):
     out = {}
     with open(ruta, newline="", encoding="utf-8-sig") as f:
-        for r in csv.DictReader(f):
+        # Acepta «,» o «;» como separador: Excel en español guarda con «;» y la coma decimal.
+        muestra = f.read(4096)
+        f.seek(0)
+        delim = ";" if muestra.count(";") > muestra.count(",") else ","
+        for r in csv.DictReader(f, delimiter=delim):
             clave = ((r.get("video") or "").strip(), int(r["paso"]))
             fila = {}
             for c in VARIABLES + TIEMPOS:
