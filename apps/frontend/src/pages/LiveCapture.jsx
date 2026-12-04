@@ -1053,12 +1053,12 @@ export default function LiveCapture() {
                       onChange={e => { setSlowMotionFactor(e.target.value); setRealAnalysisData(null); setSaveState({ status: 'idle', percent: 0, message: '' }); }}
                       style={{ height: '40px', borderRadius: '12px', background: '#15171A', color: 'white', border: '1px solid rgba(255, 255, 255, 0.18)', padding: '0 10px', fontSize: '12px' }}
                     >
-                      <option value="1">Normal o ya en tiempo real</option>
+                      <option value="1">Normal (video grabado a velocidad real)</option>
                       <option value="2">Cámara lenta ×2 (60 c/s)</option>
-                      <option value="4">Cámara lenta ×4 (120 c/s)</option>
+                      <option value="4">Cámara lenta ×4 (120 fps · iPhone «Cámara lenta»)</option>
                       <option value="8">Cámara lenta ×8 (240 c/s)</option>
                     </select>
-                    <small style={{ color: '#A1A8B3', lineHeight: 1.4 }}>Elige ×2, ×4 u ×8 solo si el archivo se reproduce lento a 30 c/s. Si el archivo ya trae 120 o 240 c/s, elige Normal.</small>
+                    <small style={{ color: '#A1A8B3', lineHeight: 1.4 }}>¿Lo grabaste en «Cámara lenta»? Elige el factor: en iPhone es ×4 con 120 fps y ×8 con 240 fps. Con «Normal» en un video lento no hay IPT.</small>
                   </label>
 
                   {selectedVideoFile && (

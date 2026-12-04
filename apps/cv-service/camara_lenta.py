@@ -163,7 +163,7 @@ def decidir_factor(fps_archivo, factor_indicado, capture_fps):
 PASO_MAX_TIEMPO_REAL_S = 0.65
 AUTOCORRELACION_MIN = 0.25
 VELOCIDAD_MAX_ALTURAS_S = 2.0
-PASO_SPRINT_TIPICO_S = 0.23      # paso de un escolar en sprint (4,3 pasos/s), solo para sugerir el factor
+PASO_SPRINT_TIPICO_S = 0.30      # ADR-048: escolares en sprint dan 3,0-3,4 pasos/s (antes 0,23 = 4,3: sugería ×8 donde era ×4)
 FACTORES_COMUNES = (2, 4, 8)     # 60, 120 y 240 c/s guardados a 30 c/s
 MIN_DURACION_SOSPECHA_S = 2.0
 

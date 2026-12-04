@@ -40,6 +40,7 @@ from cinematica_eventos import analizar_cinematica_eventos
 import zoom_corredor as zc
 from camara_lenta import leer_capture_fps, decidir_factor, revisar_con_frecuencia, sospechar_camara_lenta
 from nivel_analisis import evaluar_nivel, aplicar_control_de_calidad, retirar_comparaciones
+from jornada import analizar_jornada
 
 # Inicialización de la aplicación FastAPI
 app = FastAPI(
@@ -63,7 +64,11 @@ if _cors_origins:
 logger = logging.getLogger("metahub.cv")
 
 # Inicialización de MediaPipe PoseLandmarker
-MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "pose_landmarker_lite.task")
+# ADR-049: modelo "full". En 13 videos reales su ruido medido (ADR-044) fue menor que el del "lite" en todos, y los
+# trotes de control siguieron rechazados. El error del método frente a Kinovea (ERROR_METODO_PILOTO_GRADOS) se midió
+# con el "lite" y debe repetirse con este modelo. POSE_MODEL permite volver al anterior sin reconstruir la imagen.
+MODELO_POSE = os.getenv("POSE_MODEL", "pose_landmarker_full.task")
+MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", os.path.basename(MODELO_POSE))
 SAMPLE_VIDEO_PATH = os.path.join(os.path.dirname(__file__), "sample_sprinter_clip.mp4")
 
 detector = None
@@ -210,6 +215,15 @@ def planificar_tramo(video_source, fps, width, height, total_frames, processing_
     plan = zc.planificar(detecciones, width, height, fps, total_frames if total_frames > 0 else f)
     if plan is None:
         plan = planificar_en_mosaico(pose_detector, video_source, fps, width, height, total_frames, processing_limit)
+    elif zc.duracion_tramo_s(plan, fps) < zc.TRAMO_CORTO_S:
+        # ADR-048: con un atleta pequeño en el cuadro, la búsqueda en el cuadro completo lo encuentra solo a ratos y el
+        # tramo queda corto (WA0031: 0,7 s, sin ningún contacto). El mosaico se usa si encuentra un tramo claramente
+        # más largo; si no, se mantiene el plan original.
+        alternativo = planificar_en_mosaico(pose_detector, video_source, fps, width, height, total_frames,
+                                            processing_limit)
+        if alternativo is not None and (zc.duracion_tramo_s(alternativo, fps)
+                                        >= zc.MOSAICO_MEJORA_MIN * zc.duracion_tramo_s(plan, fps)):
+            plan = alternativo
     return plan
 
 
@@ -279,6 +293,24 @@ def read_root():
 @app.get("/api/cv/health", summary="Health Check Alias")
 def health_check():
     return {"status": "ok", "servicio": "cv-service", "mediapipe": "ready"}
+
+
+class PasadaJornada(BaseModel):
+    session_id: Optional[int] = None
+    cinematica_eventos: Dict[str, Any] = Field(default_factory=dict)
+    calidad_video: Optional[Dict[str, Any]] = None
+    video_info: Optional[Dict[str, Any]] = None
+    analisis_articular: Optional[Dict[str, Any]] = None
+
+
+class JornadaPayload(BaseModel):
+    edad: Optional[int] = None
+    pasadas: List[PasadaJornada] = Field(..., min_length=1, max_length=20)
+
+
+@app.post("/api/cv/jornada", summary="IPT de la jornada: combina las pasadas válidas de un día (ADR-050)")
+def jornada(payload: JornadaPayload):
+    return analizar_jornada([p.model_dump() for p in payload.pasadas], payload.edad)
 
 
 @app.post("/api/cv/metrics", summary="Cálculo matemático de ángulos desde keypoints")
@@ -736,6 +768,7 @@ async def process_video(
         calidad_datos = evaluar_datos_obtenidos(left_knees, right_knees, vis_izq, vis_der, _zancadas)
 
         video_info_resp = {
+                "modelo_pose": os.path.basename(MODEL_PATH),
                 "filename": video_filename,
                 "sha256": video_sha256,
                 "size_bytes": video_size,

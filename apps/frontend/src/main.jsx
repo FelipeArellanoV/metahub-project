@@ -55,11 +55,14 @@ class ErrorBoundary extends React.Component {
             Se detectó una interrupción en el renderizado del componente:
           </p>
           <pre style={{ background: '#0f172a', color: '#f8fafc', padding: 14, borderRadius: 10, overflowX: 'auto', fontSize: 12, lineHeight: 1.5 }}>
-            {/* El detalle técnico solo se muestra en desarrollo; en producción queda en la consola. */}
-            {import.meta.env.DEV
-              ? (this.state.error?.message || String(this.state.error))
-              : 'Ocurrió un error inesperado en esta vista. Recarga la página o vuelve al inicio.'}
+            {'Ocurrió un error inesperado en esta vista. Recarga la página o vuelve al inicio.'}
           </pre>
+          {/* Detalle técnico para el soporte (sin datos personales: solo el error y la pantalla). En el celular no hay
+              consola, así que se muestra aquí para poder enviarlo en una captura. */}
+          <p style={{ fontSize: 11, color: '#64748b', margin: '10px 0 0', wordBreak: 'break-word' }}>
+            Detalle para soporte: {String(this.state.error?.message || this.state.error).slice(0, 300)}
+            {' · pantalla '}{(window.location.hash || '#/').split('?')[0]}
+          </p>
           <div style={{ marginTop: 20, display: 'flex', gap: 10 }}>
             <button
               type="button"

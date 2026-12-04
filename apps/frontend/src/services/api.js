@@ -172,6 +172,11 @@ export const api = {
       return res.session;
     },
 
+    /** Elimina la sesión con su video, análisis, revisión y carga (solo el entrenador responsable). */
+    async eliminar(sessionId) {
+      return request(`${API_BASE}/api/sessions/${sessionId}`, { method: 'DELETE' });
+    },
+
     /** Asistente técnico (ADR-033): explica el análisis guardado o responde una pregunta sobre él. */
     async asistente(sessionId, pregunta) {
       return request(`${API_BASE}/api/sessions/${sessionId}/asistente`, {

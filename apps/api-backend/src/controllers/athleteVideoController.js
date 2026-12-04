@@ -361,6 +361,69 @@ async function listSessions(req, res, url, p) {
   return res.json({ sessions: rows });
 }
 
+// ------------------------------------------------------------------------- IPT de la jornada (ADR-050)
+
+/** Día local (Chile) de una fecha, AAAA-MM-DD. */
+function diaLocal(fecha) {
+  return new Date(fecha).toLocaleDateString('en-CA', { timeZone: process.env.ZONA_HORARIA || 'America/Santiago' });
+}
+
+/**
+ * Agrupa las sesiones analizadas por día. Solo se combinan pasadas analizadas con el mismo modelo de pose
+ * (ADR-049): las de otro modelo que el de la pasada más reciente del día quedan fuera, con su motivo.
+ */
+function agruparJornadas(rows) {
+  const dias = new Map();
+  for (const r of rows) {
+    if (!r.analysis || !r.analysis.cinematica_eventos) continue;
+    const dia = diaLocal(r.sessionDate);
+    if (!dias.has(dia)) dias.set(dia, []);
+    dias.get(dia).push(r);
+  }
+  const jornadas = [];
+  for (const [dia, sesiones] of dias) {
+    if (sesiones.length < 2) continue;
+    const modelo = s => (s.analysis.video_info && s.analysis.video_info.modelo_pose) || null;
+    const ultimo = modelo(sesiones[sesiones.length - 1]);
+    const mismas = sesiones.filter(s => modelo(s) === ultimo);
+    const otras = sesiones.filter(s => modelo(s) !== ultimo).map(s => ({ session_id: s.id,
+      motivo: 'Analizada con otro modelo de pose; usa «Reanalizar» para incluirla.' }));
+    jornadas.push({ dia, modelo: ultimo, sesiones: mismas, otras });
+  }
+  return jornadas;
+}
+
+async function jornadas(req, res, url, p) {
+  const athleteId = req.user.role === 'atleta' ? (await target(req)).id : access.positiveId(url.searchParams.get('athleteId'));
+  await canRead(req, athleteId);
+  const athlete = (await p.query('SELECT id,name,age,birth_date AS "birthDate" FROM athletes WHERE id=$1', [athleteId])).rows[0];
+  if (!athlete) fail(404, 'Atleta no disponible.');
+  const edad = repo.formatAthlete(athlete)?.age;
+  const rows = (await p.query('SELECT id,session_date AS "sessionDate",analysis FROM sessions WHERE athlete_id=$1 ORDER BY session_date',
+    [athleteId])).rows;
+  const cv = process.env.CV_SERVICE_URL || 'http://cv-service:8000';
+  const salida = [];
+  for (const j of agruparJornadas(rows)) {
+    const pasadas = j.sesiones.map(s => ({ session_id: s.id, cinematica_eventos: s.analysis.cinematica_eventos,
+      calidad_video: (s.analysis.video_info || {}).calidad_video || null, video_info: s.analysis.video_info || null,
+      analisis_articular: s.analysis.analisis_articular || null }));
+    let resultado;
+    try {
+      const r = await fetch(cv + '/api/cv/jornada', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ edad: Number.isInteger(edad) && edad > 0 ? edad : null, pasadas }),
+        signal: AbortSignal.timeout(30000) });
+      if (!r.ok) throw new Error('cv ' + r.status);
+      resultado = await r.json();
+    } catch (err) {
+      console.error('[jornada] no se pudo calcular', athleteId, j.dia, err.message);
+      resultado = { disponible: false, motivo: 'El servicio de análisis no está disponible en este momento.' };
+    }
+    resultado.pasadas_excluidas = [...(resultado.pasadas_excluidas || []), ...j.otras];
+    salida.push({ dia: j.dia, modeloPose: j.modelo, sesiones: j.sesiones.map(s => s.id), ...resultado });
+  }
+  return res.json({ jornadas: salida.reverse() });
+}
+
 async function listUploads(req, res, url, p) {
   const athlete = await target(req, url.searchParams.get('athleteId'));
   const rows = (await p.query(`SELECT v.id,v.session_id AS "sessionId",v.original_name AS filename,
@@ -426,6 +489,7 @@ async function handle(req, res) {
     const p = pool();
     if (req.method === 'GET' && url.pathname === '/api/videos/sessions') return await listSessions(req, res, url, p);
     if (req.method === 'GET' && url.pathname === '/api/portal/videos') return await listUploads(req, res, url, p);
+    if (req.method === 'GET' && url.pathname === '/api/videos/jornadas') return await jornadas(req, res, url, p);
 
     const retry = url.pathname.match(/^\/api\/portal\/videos\/([a-f0-9-]{36})\/analyze$/);
     if (req.method === 'POST' && retry) {
@@ -457,4 +521,4 @@ async function handle(req, res) {
   }
 }
 
-module.exports = { handle, processJob, setQueueNotifier };
+module.exports = { handle, processJob, setQueueNotifier, agruparJornadas };

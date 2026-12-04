@@ -339,3 +339,24 @@ def test_apoyo_mas_corto_que_el_minimo_no_cuenta():
     r = analizar_cinematica_eventos(corredor(apoyo=0.04 / 0.44), 120.0)
     assert MIN_APOYO_S >= 0.06
     assert all(p["tiempo_apoyo_s"] >= MIN_APOYO_S for p in r.get("pasos", []))
+
+
+def test_escolar_con_pasos_largos_es_sprint_por_velocidad():
+    # ADR-048: 3,1 pasos/s (bajo el corte adulto de 3,5) pero la cadera avanza ~8,8 largos de pierna/s con cámara fija.
+    from cinematica_eventos import evaluar_sprint, VEL_MIN_SPRINT_PIERNAS_S
+    r = evaluar_sprint(3.1, 8.8)
+    assert r["es_sprint"] and r["criterio"] == "velocidad"
+    assert not evaluar_sprint(3.1, 5.2)["es_sprint"]          # trote de control con cámara fija
+    assert not evaluar_sprint(2.5, None)["es_sprint"]         # cámara que sigue al atleta: solo frecuencia
+    assert evaluar_sprint(4.4, 0.3)["criterio"] == "frecuencia"
+    assert "trote" in evaluar_sprint(3.1, 5.2)["motivo"] and VEL_MIN_SPRINT_PIERNAS_S == 6.0
+
+
+def test_escolar_trotando_con_camara_fija_sigue_sin_compararse():
+    # Trote sintético que además se desplaza lento en la imagen: ni la frecuencia ni la velocidad llegan al corte.
+    cuadros = corredor(periodo=0.8, apoyo=0.3 / 0.8, dur=6.0)
+    for c in cuadros:
+        for k in ("left_hip", "right_hip"):
+            c["kp"][k] = [c["kp"][k][0] + 200 * c["t"], c["kp"][k][1]]
+    r = analizar_cinematica_eventos(cuadros, 120.0, edad=13)
+    assert r["es_sprint"]["es_sprint"] is False

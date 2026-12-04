@@ -48,6 +48,11 @@ async function handle(req,res) {
   const invite=url.pathname.match(/^\/api\/clubs\/(\d+)\/invitations$/);
   if(req.method==='POST' && invite) {
    if(typeof body.email!=='string'||body.email.length>150||!body.email.includes('@')) access.reject(400,'Correo del entrenador requerido.');
+   // Solo los entrenadores se unen a un club (la página de clubes es solo para ellos). Una invitación para la cuenta
+   // de un atleta no tendría dónde canjearse: el atleta entra desde la ficha que crea su entrenador (ADR-039).
+   const destinatario=(await pool.query('SELECT role FROM users WHERE lower(email)=$1',[body.email.trim().toLowerCase()])).rows[0];
+   if(destinatario&&destinatario.role!=='entrenador')
+    access.reject(400,'Ese correo es de una cuenta de atleta. Los clubes son para entrenadores: al atleta se le da acceso desde su ficha, en Atletas.');
    const token=crypto.randomBytes(24).toString('hex');
    const result=await pool.query(`
     INSERT INTO club_invitations(token_hash,club_id,email,expires_at)

@@ -1,0 +1,11 @@
+/* Eliminar sesión: botón discreto y confirmación en dos pasos (EliminarSesion.jsx). Usa los colores del tema. */
+.es-boton{display:inline-flex;align-items:center;gap:7px;justify-self:start;border:1px solid var(--mh-bad,#c0392b);
+ border-radius:10px;padding:9px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;
+ background:transparent;color:var(--mh-bad,#c0392b)}
+.es-boton:disabled{opacity:.6;cursor:not-allowed}
+.es-boton.es-peligro{background:#B42318;border-color:#B42318;color:#fff}
+.es-confirmar{display:grid;gap:10px;padding:12px 14px;border:1px solid var(--mh-bad,#c0392b);border-radius:12px;
+ background:var(--mh-bad-bg,rgba(192,57,43,.08))}
+.es-confirmar p{margin:0;font-size:13px;line-height:1.6}
+.es-error{color:var(--mh-bad,#c0392b);font-weight:600}
+.es-acciones{display:flex;flex-wrap:wrap;gap:8px}

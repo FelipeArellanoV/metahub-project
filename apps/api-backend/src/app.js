@@ -279,6 +279,21 @@ async function dispatch(req, res) {
     });
   }
 
+  // Eliminar una sesión con su video y análisis: solo el entrenador responsable del atleta.
+  const sesionMatch = url.match(/^\/api\/sessions\/(\d+)$/);
+  if (sesionMatch) {
+    return verifyToken(req, res, () => {
+      return requireRole(['entrenador'])(req, res, () => {
+        if (method !== 'DELETE') {
+          res.statusCode = 405;
+          return res.json({ error: 'Método HTTP no permitido.' });
+        }
+        req.params = { id: sesionMatch[1] };
+        return sessionController.deleteSession(req, res);
+      });
+    });
+  }
+
   // Carga percibida de una sesión (ADR-030): el entrenador responsable o el propio atleta.
   const cargaMatch = url.match(/^\/api\/sessions\/(\d+)\/carga$/);
   if (cargaMatch) {

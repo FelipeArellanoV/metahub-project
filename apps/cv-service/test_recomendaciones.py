@@ -9,11 +9,11 @@ ARTIC_OK = {"articulaciones_evaluadas": 3, "articulaciones": {
     "tobillo": {"evaluable": True, "simetria": 60.0}}}
 
 
-def ipt(**valores):
+def ipt(edad=15, **valores):
     """IPT v2 a partir de la comparación con la referencia (ADR-023)."""
     from cinematica_eventos import comparar_con_referencia
     variables = {k: {"n": 6, "media": v, "por_pierna": {}} for k, v in valores.items()}
-    return calculate_ipt_referenciado(comparar_con_referencia(variables, 120.0, 15, True))
+    return calculate_ipt_referenciado(comparar_con_referencia(variables, 120.0, edad, True))
 
 
 def test_banda_de_edad():
@@ -99,10 +99,16 @@ def test_la_correccion_depende_del_sentido_del_error():
 
 
 def test_frecuencia_alta_no_pide_subir_la_frecuencia():
-    alta = generar_recomendaciones(ipt(frecuencia_paso_hz=5.8, rodilla_min_balanceo=32.0), ARTIC_OK, VIDEO_OK, 15)
-    baja = generar_recomendaciones(ipt(frecuencia_paso_hz=3.4, rodilla_min_balanceo=32.0), ARTIC_OK, VIDEO_OK, 15)
+    alta = generar_recomendaciones(ipt(edad=20, frecuencia_paso_hz=5.8, rodilla_min_balanceo=32.0), ARTIC_OK, VIDEO_OK, 20)
+    baja = generar_recomendaciones(ipt(edad=20, frecuencia_paso_hz=3.4, rodilla_min_balanceo=32.0), ARTIC_OK, VIDEO_OK, 20)
     assert alta["plan_correccion"] == []
     assert baja["plan_correccion"][0]["objetivo"] == "cadence"
+
+
+def test_en_menores_la_frecuencia_es_un_dato_y_no_una_falla():
+    # ADR-048: 3,2 pasos/s es normal en una escolar en sprint; no se compara con velocistas adultos.
+    r = ipt(edad=13, frecuencia_paso_hz=3.2, rodilla_min_balanceo=32.0)
+    assert generar_recomendaciones(r, ARTIC_OK, VIDEO_OK, 13)["plan_correccion"] == []
 
 
 def test_recobro_segun_sentido():

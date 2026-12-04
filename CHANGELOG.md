@@ -2,6 +2,32 @@
 
 Reconstruido el 2026-10-30 a partir del historial de git (rama `main`). Los mensajes originales se conservan entre paréntesis.
 
+## [Sin publicar] 2026-12-02: APK 1.2.0 para el piloto e invitaciones de club solo para entrenadores
+### Cambiado
+- **APK 1.2.0** (`velopist-1.2.0.apk`, código 261203014, misma firma que la 1.1.0). Incluye la guía de grabación nueva, el botón «Reanalizar» con el factor de cámara lenta, el inicio de sesión animado y el detalle del análisis actualizado. Trae configurado el servidor del piloto (`https://pipeeav.tailecc435.ts.net`, Tailscale Funnel); se puede cambiar en «Servidor».
+- **APK 1.2.1** (código 261203020, misma firma): «Descargar PDF» e «Imprimir ficha» funcionan en la app. Dentro del WebView `window.print()` no hace nada; ahora la app usa el servicio de impresión de Android (plugin nativo `ImprimirPlugin.java`), que ofrece «Guardar como PDF». En el navegador no cambia nada. Prueba nueva: `tests/imprimir.test.mjs`.
+### Agregado
+- **Eliminar una sesión** desde la ficha del atleta (`DELETE /api/sessions/:id`). Solo el entrenador responsable; un compañero de club no ve el botón y la API le responde 404. Se pide confirmación en dos pasos dentro de la tarjeta. Borra el video y su pose del disco, el análisis, la revisión y la carga; las tareas del plan que venían de esa sesión quedan sin origen. Mientras el video se analiza responde 409. Avisa en tiempo real a las demás pantallas. Pruebas nuevas: `tests/eliminar-sesion.test.js` (memoria) y `tests/eliminar-sesion-pg.test.js` (PostgreSQL, en `test:pg`). **APK 1.2.2** (código 261203021) lo incluye.
+- **Eliminar un atleta** desde su ficha (pestaña general), con doble confirmación: primero un aviso con todo lo que se borra (sesiones, videos, análisis, revisiones, plan, consentimientos y la cuenta de acceso) y después hay que escribir su nombre para habilitar «Eliminar definitivamente». La API ya existía; ahora también rechaza (409) mientras un video del atleta se analiza. Pruebas en `tests/eliminar-sesion-pg.test.js`. **APK 1.2.3** (código 261203022).
+- **IPT de la jornada** (ADR-050): las pasadas válidas de un atleta en el mismo día se combinan con un modelo de dos niveles (pasos dentro de pasadas). Pasadas que no concuerdan agrandan el margen. Entran todas las válidas, con el mismo modelo de pose y sin videos repetidos; las excluidas se muestran con su motivo. Usa la misma comparación, IPT y motor de fallas y ejercicios que una pasada, y cada falla indica en cuántas pasadas aparece. Panel «IPT de la jornada» en la ficha (`GET /api/videos/jornadas`, servicio `POST /api/cv/jornada`). Con las 4 pasadas reales de la atleta 9: 8 de 9 variables comparables, frente a 3-5 por pasada. Cada sesión conserva su IPT. También se corrige que el análisis guardado no conservaba `video_info.modelo_pose`.
+- **El `docker-compose.yml` de desarrollo pasa `REGISTRO_ENTRENADORES` y `CODIGO_REGISTRO` a la API** (por defecto, registro abierto como antes). Para el piloto público se definen en `.env` el modo `codigo` y el código: sin él, nadie puede crear una cuenta de entrenador.
+- **ADR-048: más IPT válidos en escolares sin bajar las exigencias de calidad.**
+  - El sprint se reconoce también por la velocidad de la cadera: 6 o más largos de pierna/s, valor provisional a calibrar con trotes de control.
+  - En menores, la frecuencia y el tiempo de apoyo se muestran como datos y no como fallas.
+  - La pista del corredor ya no se parte por una pose mal formada.
+  - El mosaico se usa como respaldo cuando el tramo queda corto.
+  - El factor de cámara lenta sugerido parte de un paso escolar de 0,30 s.
+  - En 38 videos reales: de 2 a 6 IPT, y el trote de control sigue rechazado.
+- **ADR-049: modelo de pose "full" en lugar del "lite".**
+  - En 13 videos reales, su ruido medido fue menor en todos.
+  - Da IPT en 8 videos (antes 6), y los trotes de control siguen rechazados.
+  - Cada análisis guarda `video_info.modelo_pose`.
+  - `POSE_MODEL` permite volver al anterior.
+  - Los IPT no son comparables con los del "lite": se deben reanalizar las sesiones anteriores.
+  - Falta repetir el error del método frente a Kinovea.
+### Corregido
+- **Ya no se puede invitar a un club el correo de una cuenta de atleta.** Los atletas no tienen la página de clubes, así que la invitación quedaba sin dónde canjearse. Ahora la API la rechaza y explica que al atleta se le da acceso desde su ficha. Prueba nueva: `tests/club-invitaciones.test.js`.
+
 ## [Sin publicar] 2026-12-02: inicio de sesión «pista en movimiento»
 ### Cambiado
 - **Nuevo inicio de sesión animado:** carriles de pista que corren a distintas velocidades, estelas naranjas y el nombre VeloPist que entra inclinado. Se eligió entre tres propuestas.

@@ -50,6 +50,7 @@ export default function Clubs(){
  {owned.length>0&&<motion.form variants={cardVariants} className="panel-card" onSubmit={async e=>{e.preventDefault();setInvitation('');const r=await run('/clubs/'+selected+'/invitations','POST',{email});if(r)setInvitation(r.token);}}>
   <h2 className="feature-title"><Send size={21}/>Invitar a un entrenador</h2>
   <p>Las invitaciones duran 24 horas y solo sirven para su destinatario.</p>
+  <p>Son solo para entrenadores. A un atleta se le da acceso desde su ficha, en <strong>Atletas</strong>.</p>
   <label className="form-field"><span>Club que administras</span><select required disabled={busy} value={selected} onChange={e=>{setSelected(e.target.value);setInvitation('');}}>
    <option value="">Seleccionar club</option>{owned.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
   </select></label>

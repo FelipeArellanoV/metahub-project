@@ -48,9 +48,12 @@ export async function uploadVideo({ query, file, onProgress, signal }) {
 
 /** Llamadas JSON a la API de videos (historial, reintento, estado). */
 export async function videoRequest(path, options = {}) {
-  const response = await fetch(BASE + path, {
+  // Antes usaba BASE y token(), que ya no existían desde el cambio de conexión de la app Android: la lista de videos
+  // y «Reintentar análisis» fallaban siempre con «BASE is not defined».
+  const acceso = (await tokenVigente()) || '';
+  const response = await fetch(servidor() + path, {
     ...options,
-    headers: { Authorization: 'Bearer ' + token(), ...(options.headers || {}) }
+    headers: { Authorization: 'Bearer ' + acceso, ...(options.headers || {}) }
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401) { expireSession(); throw new Error('Tu sesión expiró.'); }

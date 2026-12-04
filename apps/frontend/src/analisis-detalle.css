@@ -320,3 +320,8 @@
 .da-level-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
 .da-level-actions select{min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--mh-border, rgba(255,255,255,.15));background:var(--mh-surface);color:inherit;font:inherit}
 .da-level-actions .primary-button{min-height:40px}
+/* IPT de la jornada (ADR-050) */
+.jr-fallas{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px;font-size:13px}
+.jr-fallas small{color:var(--mh-muted)}
+.jr-excluidas{margin-top:6px;font-size:12px;color:var(--mh-muted)}
+.jr-excluidas ul{margin:4px 0 0;padding-left:18px}

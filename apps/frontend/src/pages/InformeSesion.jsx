@@ -10,6 +10,7 @@ import {RespaldoEvidencia} from '../components/Evidencia.jsx';
 import {EvolucionIpt,LecturaIpt,PerfilIpt,f1} from '../components/GraficosIpt.jsx';
 import {clubRequest} from '../services/roster.js';
 import api from '../services/api.js';
+import {imprimirPagina} from '../services/imprimir.js';
 import {resumenDeAnalisis} from '../services/analisisSesion.js';
 import {decimalesCl,fasesDeAnalisis,perfilDeAnalisis,serieEvolucion,versionIpt} from '../services/informeIpt.js';
 import {PRUEBAS} from '../components/PerfilDeportivo.jsx';
@@ -72,7 +73,7 @@ export default function InformeSesion(){
     <select className="select-control" value={String(sesion?.id||'')} onChange={e=>setQuery(coach?{athleteId,sessionId:e.target.value}:{sessionId:e.target.value})}>
      {conAnalisis.map(s=><option key={s.id} value={s.id}>{fecha(s.sessionDate)} · #{s.id} · {s.iptScore==null?'sin IPT':'IPT '+f1(s.iptScore)}</option>)}
     </select></label>}
-   <button className="primary-button" type="button" disabled={!sesion} onClick={()=>window.print()}><Download size={16}/>Descargar PDF</button>
+   <button className="primary-button" type="button" disabled={!sesion} onClick={()=>imprimirPagina().catch(e=>setError(e.message))}><Download size={16}/>Descargar PDF</button>
   </div>
   {error&&<div className="roster-message error" role="alert">{error}</div>}
   {!datos&&!error&&<div className="panel-card"><SkeletonList rows={4} label="Preparando el informe…"/></div>}

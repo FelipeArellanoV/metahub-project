@@ -41,6 +41,9 @@ ASPECTO_RECORTE_MAX = 16 / 9
 PLAN_HZ_MOSAICO = 10.0
 MOSAICO_LADO_MIN = 160       # px del video original
 MOSAICO_SOLAPE = 0.5
+# ADR-048: tramo corto en el cuadro completo -> se prueba el mosaico y se usa si su tramo es claramente más largo.
+TRAMO_CORTO_S = 1.2           # tiempo del archivo
+MOSAICO_MEJORA_MIN = 1.3
 
 
 def medidas_deteccion(lm, width, height):
@@ -66,8 +69,12 @@ def pistas(detecciones, width):
             hueco = max(1, d["i"] - p[-1]["i"])
             # posición predicha con la velocidad reciente de la pista: si el corredor pasa junto a una persona quieta,
             # la pista sigue al que se mueve y no salta a la otra persona
-            q = p[-4:]
-            v = (q[-1]["cx"] - q[0]["cx"]) / max(1, q[-1]["i"] - q[0]["i"]) if len(q) >= 2 else 0.0
+            # ADR-048: velocidad = mediana de los avances por cuadro de las últimas detecciones. Con la diferencia
+            # extremo a extremo, una sola pose mal formada (p. ej. 38 px de alto en un cuerpo de 225) desviaba la
+            # predicción y partía la pista del corredor en tres: se analizaba solo el pedazo central.
+            q = p[-5:]
+            avances = [(b["cx"] - a["cx"]) / max(1, b["i"] - a["i"]) for a, b in zip(q, q[1:])]
+            v = float(np.median(avances)) if avances else 0.0
             salto = abs(d["cx"] - (p[-1]["cx"] + v * hueco)) / width
             if salto <= SALTO_MAX_BASE + SALTO_MAX_POR_CUADRO * hueco and (mejor is None or salto < mejor_salto):
                 mejor, mejor_salto = p, salto
@@ -155,6 +162,11 @@ def fusionar_duplicados(detecciones):
         if not any(o["i"] == d["i"] and abs(o["cx"] - d["cx"]) < 0.5 * alto for o in out):
             out.append(d)
     return out
+
+
+def duracion_tramo_s(plan, fps_archivo):
+    """Duración del tramo del plan en segundos del archivo."""
+    return (plan["fin"] - plan["inicio"]) / fps_archivo if plan and fps_archivo else 0.0
 
 
 def en_tramo(plan, f):

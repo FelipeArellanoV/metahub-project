@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/pose-geometry.test.mjs tests/comparacion-sesiones.test.mjs tests/video-validation.test.mjs tests/progress-state.test.mjs tests/resumen-equipo.test.mjs tests/categoria.test.mjs tests/informe-ipt.test.mjs tests/detalle-analisis.test.mjs tests/seguimiento-equipo.test.mjs tests/fotogramas-historia.test.mjs tests/evidencia.test.mjs tests/visualizaciones.test.mjs tests/plan-entrenamiento.test.mjs tests/nivel-analisis.test.mjs tests/conexion-tiempo-real.test.mjs"
+    "test": "node --test tests/pose-geometry.test.mjs tests/comparacion-sesiones.test.mjs tests/video-validation.test.mjs tests/progress-state.test.mjs tests/resumen-equipo.test.mjs tests/categoria.test.mjs tests/informe-ipt.test.mjs tests/detalle-analisis.test.mjs tests/seguimiento-equipo.test.mjs tests/fotogramas-historia.test.mjs tests/evidencia.test.mjs tests/visualizaciones.test.mjs tests/plan-entrenamiento.test.mjs tests/nivel-analisis.test.mjs tests/conexion-tiempo-real.test.mjs tests/imprimir.test.mjs tests/video-request.test.mjs tests/jornada.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",

@@ -47,6 +47,12 @@ services:
       TRUST_PROXY_HOPS: 1
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:5173,http://127.0.0.1:5173,https://localhost}
       ALLOW_DEMO_SEED: ${ALLOW_DEMO_SEED:-false}
+      # Registro de entrenadores (ADR-039): abierto, codigo o cerrado. Si la app se publica en internet (piloto por
+      # Tailscale Funnel), defina en .env REGISTRO_ENTRENADORES=codigo y CODIGO_REGISTRO.
+      REGISTRO_ENTRENADORES: ${REGISTRO_ENTRENADORES:-abierto}
+      # Subidas de video por usuario y hora (los intentos fallidos también cuentan). 20 por defecto.
+      RATE_UPLOAD_PER_USER: ${RATE_UPLOAD_PER_USER:-20}
+      CODIGO_REGISTRO: ${CODIGO_REGISTRO:-}
       # Asistente técnico (ADR-033). Sin clave, el asistente responde 503 y el resto de la app funciona igual.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:

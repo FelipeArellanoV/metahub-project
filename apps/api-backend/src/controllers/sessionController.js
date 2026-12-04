@@ -50,12 +50,12 @@ function buildAnalysisSummary(raw) {
     const { duration_seconds, fps, detection_rate_pct, filename, sha256, size_bytes, source,
       analyzed_frames, valid_frames, valid_rate_pct, low_confidence, resolution,
       calidad_video, calidad_datos, factor_camara_lenta, tramo_corredor, verificacion_factor,
-      detecciones_descartadas_otra_persona } = raw.video_info;
+      detecciones_descartadas_otra_persona, modelo_pose } = raw.video_info;
     // Trazabilidad y calidad de la detección: permiten demostrar qué video se analizó y con qué confianza.
     // ADR-036/037: tramo del corredor (zoom), factor de cámara lenta usado y detecciones de otras personas descartadas.
     summary.video_info = { duration_seconds, fps, detection_rate_pct, filename, sha256, size_bytes, source,
       analyzed_frames, valid_frames, valid_rate_pct, low_confidence, resolution, calidad_video, calidad_datos,
-      factor_camara_lenta, tramo_corredor, verificacion_factor, detecciones_descartadas_otra_persona };
+      factor_camara_lenta, tramo_corredor, verificacion_factor, detecciones_descartadas_otra_persona, modelo_pose };
   } else if (ipt.video_info && typeof ipt.video_info === 'object') {
     summary.video_info = ipt.video_info;
   }
@@ -166,9 +166,25 @@ async function getAllSessions(req, res) {
   }
 }
 
+/**
+ * Elimina una sesión con su video, análisis, revisión y carga. Solo el entrenador responsable del atleta.
+ * @route DELETE /api/sessions/:id
+ */
+async function deleteSession(req, res) {
+  try {
+    const out = await dbRepository.deleteSession({ sessionId: req.params.id, trainerId: req.user.id });
+    require('../services/tiempoReal').publicar('analisis', { athleteId: out.athleteId, sessionId: out.id });
+    return res.json({ message: 'Sesión eliminada.', id: out.id });
+  } catch (err) {
+    if (!err.statusCode) console.error('Eliminar sesión:', err.code || err.message);
+    return res.status(err.statusCode || 500).json({ error: err.statusCode ? err.message : 'No se pudo eliminar la sesión.' });
+  }
+}
+
 module.exports = {
   buildAnalysisSummary,
   createSession,
   getAthleteSessions,
-  getAllSessions
+  getAllSessions,
+  deleteSession
 };

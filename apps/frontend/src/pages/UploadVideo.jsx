@@ -147,11 +147,13 @@ export default function UploadVideo(){
   <DeviceVideoInput disabled={uploading||(coach&&!athleteId)} onFile={chooseFile}/>
   <label className="mh-athlete-picker"><span>Velocidad del video</span>
    <select value={slowMotion} disabled={uploading} onChange={e=>setSlowMotion(e.target.value)}>
-    <option value="1">Normal (o cámara lenta que el celular guarda a 120/240 cuadros)</option>
-    <option value="2">Cámara lenta ×2 (60 cuadros/s guardada a 30)</option>
-    <option value="4">Cámara lenta ×4 (120 cuadros/s guardada a 30)</option>
-    <option value="8">Cámara lenta ×8 (240 cuadros/s guardada a 30)</option>
+    <option value="1">Normal (video grabado a velocidad real)</option>
+    <option value="2">Cámara lenta ×2 (grabada a 60 fps)</option>
+    <option value="4">Cámara lenta ×4 (grabada a 120 fps · iPhone «Cámara lenta»)</option>
+    <option value="8">Cámara lenta ×8 (grabada a 240 fps)</option>
    </select>
+   <small>¿Lo grabaste en «Cámara lenta»? Elige el factor: en iPhone es ×4 si en Ajustes → Cámara dice 120 fps, y ×8 si dice
+    240 fps. Si eliges «Normal» en un video lento, la app no da IPT y habrá que reanalizarlo.</small>
   </label>
   <form onSubmit={submit}>
    {file&&<><h3>Vista previa antes de enviar</h3>

@@ -907,7 +907,13 @@ class Repository {
       const pool = getPool();
       // Los videos del atleta se borran del disco junto con la ficha: la base elimina sus cargas en cascada y,
       // sin su registro, la purga por plazo ya no encontraría los archivos (datos biométricos de menores).
-      const cargas = await pool.query('SELECT stored_name FROM athlete_video_uploads WHERE athlete_id = $1', [Number(athleteId)]);
+      const cargas = await pool.query('SELECT stored_name, status FROM athlete_video_uploads WHERE athlete_id = $1', [Number(athleteId)]);
+      // Igual que al eliminar una sesión: un análisis en curso escribiría sobre datos que ya no existen.
+      if (cargas.rows.some(c => c.status === 'processing')) {
+        const error = new Error('Un video de este atleta se está analizando. Espera a que termine para eliminarlo.');
+        error.statusCode = 409;
+        throw error;
+      }
       await pool.query('DELETE FROM athletes WHERE id = $1 AND trainer_id = $2', [Number(athleteId), Number(trainerId)]);
       const rootDir = process.env.VIDEO_STORAGE_DIR || require('path').join(__dirname, '../../uploads');
       const borrado = await require('../services/retencion').borrarArchivosDeCargas(rootDir, cargas.rows.map(r => r.stored_name));
@@ -965,6 +971,53 @@ class Repository {
     this.sessions.push(newSession);
     this.saveToFile();
     return newSession;
+  }
+
+  /**
+   * Elimina una sesión del entrenador responsable del atleta, con su video, análisis, revisión y carga.
+   * Un compañero de club no puede (solo lee). Mientras el video se analiza se rechaza (409): el análisis en curso
+   * escribiría sobre una sesión que ya no existe. El archivo se borra del disco aquí mismo, igual que al eliminar
+   * un atleta: sin su registro, la purga por plazo ya no lo encontraría (datos biométricos de menores).
+   */
+  async deleteSession({ sessionId, trainerId }) {
+    const id = Number(sessionId);
+    const noEncontrada = () => { const e = new Error('Sesión no encontrada.'); e.statusCode = 404; return e; };
+    if (this.isPgActive()) {
+      const client = await getPool().connect();
+      let cargas = [], athleteId;
+      try {
+        await client.query('BEGIN');
+        const s = (await client.query(
+          `SELECT s.id, s.athlete_id FROM sessions s JOIN athletes a ON a.id = s.athlete_id
+           WHERE s.id = $1 AND a.trainer_id = $2 FOR UPDATE OF s`, [id, Number(trainerId)])).rows[0];
+        if (!s) throw noEncontrada();
+        athleteId = s.athlete_id;
+        cargas = (await client.query('SELECT stored_name, status FROM athlete_video_uploads WHERE session_id = $1 FOR UPDATE', [id])).rows;
+        if (cargas.some(c => c.status === 'processing')) {
+          const e = new Error('El video de esta sesión se está analizando. Espera a que termine para eliminarla.');
+          e.statusCode = 409;
+          throw e;
+        }
+        await client.query('DELETE FROM sessions WHERE id = $1', [id]);
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+      const rootDir = process.env.VIDEO_STORAGE_DIR || require('path').join(__dirname, '../../uploads');
+      const borrado = await require('../services/retencion').borrarArchivosDeCargas(rootDir, cargas.map(c => c.stored_name));
+      if (borrado.errors.length) console.error('Eliminar sesión: archivos pendientes para el barrido diario', borrado.errors.length);
+      return { success: true, id, athleteId };
+    }
+    // Igual que en PostgreSQL: una sesión de otro entrenador responde 404, sin revelar que existe.
+    const s = this.sessions.find(x => x.id === id);
+    const athlete = s && this.athletes.find(a => a.id === s.athleteId && a.trainerId === Number(trainerId));
+    if (!athlete) throw noEncontrada();
+    this.sessions = this.sessions.filter(x => x.id !== id);
+    this.saveToFile();
+    return { success: true, id, athleteId: s.athleteId };
   }
 
   /**

@@ -14,9 +14,12 @@ import PerfilDeportivo from './PerfilDeportivo.jsx';
 import {ChipCarga,LineaBase,RegistroCarga} from './SeguimientoAtleta.jsx';
 import FotogramasClave from './FotogramasClave.jsx';
 import HistoriaTecnica from './HistoriaTecnica.jsx';
+import IptJornada from './IptJornada.jsx';
 import {Flag} from 'lucide-react';
 import {perfilDeAnalisis,serieEvolucion} from '../services/informeIpt.js';
 import { useCambios } from '../services/tiempoReal.js';
+import {imprimirPagina} from '../services/imprimir.js';
+import EliminarSesion from './EliminarSesion.jsx';
 
 const titles={home:'Inicio',compare:'Comparación de sesiones',priority:'Prioridad de apoyo',reports:'Ficha de progreso',sessions:'Sesiones',club:'Atletas del club'};
 const date=v=>new Date(v).toLocaleString('es-CL');
@@ -119,6 +122,14 @@ function PanelHistoria({ficha}){
   <div className="ipt-panel-head"><div><span className="eyebrow">DE LA FALLA A LA CORRECCIÓN</span><h2 id="mh-historia">Historia técnica</h2>
    <p>Cada falla detectada, sesión a sesión, con los ejercicios asignados para corregirla.</p></div><TrendingUp size={22} className="panel-icon"/></div>
   <HistoriaTecnica sessions={ficha.sessions} athleteId={ficha.athlete.id}/>
+ </motion.section>;
+}
+/** IPT de la jornada (ADR-050): todas las pasadas válidas de un día, combinadas. */
+function PanelJornada({ficha}){
+ return <motion.section variants={cardVariants} className="panel-card ipt-panel" aria-labelledby="mh-jornada">
+  <div className="ipt-panel-head"><div><span className="eyebrow">POR JORNADA</span><h2 id="mh-jornada">IPT de la jornada</h2>
+   <p>Todas las pasadas válidas del mismo día, combinadas. Más pasos, más variables evaluables y fallas que deben repetirse entre pasadas. Cada sesión conserva su propio IPT.</p></div><CalendarDays size={22} className="panel-icon"/></div>
+  <IptJornada athleteId={ficha.athlete.id}/>
  </motion.section>;
 }
 /** Perfil por variable del último análisis con IPT v3. */
@@ -246,8 +257,9 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
       <UltimoAnalisis ficha={current} resumen={resumen}/>
       {current&&<PanelPerfil ficha={current} resumen={resumen}/>}
       {current&&<details className="mh-home-mas">
-       <summary><span>Más del atleta</span><small>Evolución, línea base, historia técnica y ritmo</small></summary>
+       <summary><span>Más del atleta</span><small>IPT de la jornada, evolución, línea base, historia técnica y ritmo</small></summary>
        <motion.div className="mh-home-charts" variants={staggerVariants(0.06)} initial="initial" animate="animate">
+        <PanelJornada ficha={current}/>
         <PanelEvolucion ficha={current}/>
         <PanelLineaBase ficha={current}/>
         <PanelHistoria ficha={current}/>
@@ -315,7 +327,7 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
       <div className="roster-actions">
        {current.athlete.canEdit && <Link className="primary-button" to="/capture"><Video size={16}/>Registrar captura</Link>}
        <Link className="secondary-button" to="/collaboration">Seguimiento compartido</Link>
-       {mode==='reports' && <button className="secondary-button btn-print" type="button" onClick={()=>window.print()}><FileText size={16}/>Imprimir ficha</button>}
+       {mode==='reports' && <button className="secondary-button btn-print" type="button" onClick={()=>imprimirPagina().catch(e=>setError(e.message))}><FileText size={16}/>Imprimir ficha</button>}
        {sessions.some(s=>s.analysis) && <Link className="secondary-button" to={informeUrl(current.athlete.id)}><FileText size={16}/>Informe PDF</Link>}
       </div>
      </motion.section>
@@ -356,6 +368,7 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
        </>}
       </>}
      </motion.section>}
+     {(mode==='reports'||mode==='sessions')&&<PanelJornada ficha={current}/>}
      {(mode==='reports'||mode==='sessions')&&<PanelEvolucion ficha={current}/>}
      {(mode==='reports'||mode==='sessions')&&<PanelLineaBase ficha={current}/>}
      {(mode==='reports'||mode==='sessions')&&<PanelHistoria ficha={current}/>}
@@ -383,6 +396,8 @@ export default function ScopedRoster({mode='home',embedded=false,clubOnly=false}
          <RegistroCarga sessionId={session.id} carga={session.carga} editable={current.athlete.canEdit}
           onSaved={carga=>setDetail(d=>d&&{...d,sessions:d.sessions.map(x=>x.id===session.id?{...x,carga}:x)})}/>
          {session.analysis && <DetalleSesion analysis={session.analysis} idBase={'ses-'+session.id} sessionId={session.id}/>}
+         {current.athlete.canEdit && <EliminarSesion sessionId={session.id}
+          onEliminada={id=>setDetail(d=>d&&{...d,sessions:d.sessions.filter(x=>x.id!==id)})}/>}
         </div>
        </motion.details>
       ))}

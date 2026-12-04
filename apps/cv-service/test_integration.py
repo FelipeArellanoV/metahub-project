@@ -12,6 +12,11 @@ from fastapi.testclient import TestClient
 import main
 
 os.environ['ALLOW_SAMPLE_VIDEO'] = 'true'   # solo para estas pruebas (ADR-018)
+# ADR-049: el clip de muestra es una atleta con los pies FUERA del cuadro. El modelo "full" (el de la app) descarta
+# bien esos tobillos (visibilidad 0,25-0,50) y el clip queda sin ángulos de rodilla; el "lite" los ubicaba en el borde
+# con visibilidad 0,74. Estas pruebas verifican el contrato y la tubería, no el modelo, así que fijan el "lite".
+main.MODEL_PATH = os.path.join(os.path.dirname(main.__file__), "models", "pose_landmarker_lite.task")
+main.detector = None
 client = TestClient(main.app)
 
 

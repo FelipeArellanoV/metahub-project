@@ -109,3 +109,19 @@ def test_en_una_franja_un_atleta_de_un_tercio_del_alto_igual_recibe_zoom():
     # 70 px en 1280×210 es 33 % del alto, pero para el detector (imagen cuadrada) es tan chico como 10 % de un 720p.
     plan = zc.planificar([dict(x, arriba=70.0, abajo=140.0) for x in corredor(alto=70.0)], 1280, 210, FPS, 140)
     assert plan["recorte"] is not None and plan["zoom"] > 3
+
+
+def test_una_pose_mal_formada_no_parte_la_pista_del_corredor():
+    # ADR-048 (video real): una detección basura desplazada 130 px se colaba en la pista y desviaba la predicción;
+    # la detección siguiente del corredor quedaba fuera y la pista se partía. Con la mediana sigue entera.
+    dets = corredor(desde=0, hasta=60, x0=1700.0, vx=-16.0, alto=225.0)
+    basura = dict(dets[30], cx=dets[30]["cx"] + 130, arriba=dets[30]["abajo"] - 38)
+    dets = dets[:30] + [basura] + dets[31:]
+    largas = [p for p in zc.pistas(dets, 1920) if len(p) >= zc.MIN_DETECCIONES_PISTA]
+    assert len(largas) == 1 and len(largas[0]) >= 59
+
+
+def test_duracion_del_tramo():
+    plan = zc.planificar(corredor(desde=30, hasta=60), W, H, FPS, 200)
+    assert abs(zc.duracion_tramo_s(plan, FPS) - (plan["fin"] - plan["inicio"]) / FPS) < 1e-9
+    assert zc.duracion_tramo_s(None, FPS) == 0.0

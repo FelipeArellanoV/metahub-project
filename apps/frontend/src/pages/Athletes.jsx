@@ -24,6 +24,7 @@ import api from '../services/api.js';
 import ScopedRoster from '../components/ScopedRoster.jsx';
 import ConsentPanel from '../components/ConsentPanel.jsx';
 import AccesoAtleta from '../components/AccesoAtleta.jsx';
+import EliminarAtleta from '../components/EliminarAtleta.jsx';
 import { AnimatePresence } from 'framer-motion';
 import { EASE_OUT, Skeleton, motion } from '../components/Motion.jsx';
 import { CATEGORIAS, categoriaPorEdad } from '../services/categoria.js';
@@ -358,6 +359,8 @@ export default function Athletes() {
                     </p>
                   </div>
                   {selectedAthlete.hasAccount && <AccesoAtleta athleteId={selectedAthlete.id} />}
+                  <EliminarAtleta key={selectedAthlete.id} athlete={selectedAthlete}
+                    onEliminado={() => { setSelectedAthlete(null); loadAthletes(); }} />
                 </div>
               )}
 

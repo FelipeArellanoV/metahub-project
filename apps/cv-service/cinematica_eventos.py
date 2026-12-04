@@ -69,6 +69,17 @@ Z_ALTERACION = 2.0
 # Ritmo mínimo para considerar que el video es un sprint. El mínimo publicado en velocistas adultos es
 # 4,17 pasos/s (Miyashiro et al., 2019); se deja margen para escolares. Valor de diseño, a calibrar.
 FRECUENCIA_MIN_SPRINT_HZ = 3.5
+# ADR-048: segunda vía para reconocer un sprint, con cámara fija. Escolares en sprint lanzado dan 3,0-3,4 pasos/s
+# (pasos largos para su talla) y quedaban como «trote» por el corte de 3,5, pensado con adultos. La velocidad de la
+# cadera en largos de pierna por segundo no depende de la talla: en 8 pasadas de escolares en sprint midió 7,8-9,6;
+# en un trote con cámara fija, 5,2. Con cámara que sigue al atleta la cadera casi no avanza en la imagen, así que
+# esta vía no se activa y queda solo la frecuencia (nunca convierte un trote en sprint por error de cámara).
+# Valor PROVISIONAL de diseño, a calibrar con trotes de control.
+VEL_MIN_SPRINT_PIERNAS_S = 6.0
+MIN_CUADROS_VELOCIDAD = 10
+# ADR-048: en menores, ritmo y tiempo de apoyo no se comparan con la referencia adulta (dependen de la talla y la
+# velocidad: en escolares en sprint daban z ≈ −7 y aparecían como «alteración» sin ser un error técnico).
+VARIABLES_DE_TALLA_Y_VELOCIDAD = ("frecuencia_paso_hz", "tiempo_apoyo_s")
 # ADR-044: bajo 60 cuadros/s el extremo del recobro (rodilla mínima, muslo máximo) se refina con una parábola por
 # el cuadro extremo y sus vecinos. En el corredor sintético a 24 c/s quita un sesgo de ~1,5° (rodilla) y ~0,8°
 # (muslo); a 60 c/s o más, con ruido, no mejora, así que no se aplica.
@@ -350,6 +361,38 @@ def _cerrar_huecos(m: np.ndarray, max_largo: int) -> np.ndarray:
 
 # ------------------------------------------------------------------------------- análisis principal
 
+def velocidad_piernas_s(t, caderas, largo) -> Optional[float]:
+    """Avance horizontal de la cadera en largos de pierna por segundo (tiempo real), por regresión lineal sobre los
+    cuadros con cadera. Con cámara fija es la velocidad del atleta; con cámara que lo sigue sale cercana a cero."""
+    pts = [(float(ti), c[0]) for ti, c in zip(t, caderas) if c is not None]
+    if len(pts) < MIN_CUADROS_VELOCIDAD or not largo:
+        return None
+    tt = np.array([p[0] for p in pts]); xx = np.array([p[1] for p in pts])
+    if tt[-1] - tt[0] <= 0:
+        return None
+    return abs(float(np.polyfit(tt, xx, 1)[0])) / float(largo)
+
+
+def evaluar_sprint(frec: Optional[float], vel: Optional[float]) -> Dict[str, Any]:
+    """Sprint si el ritmo llega a FRECUENCIA_MIN_SPRINT_HZ o, con cámara fija, si la cadera avanza al menos
+    VEL_MIN_SPRINT_PIERNAS_S largos de pierna por segundo (ADR-048)."""
+    por_frecuencia = frec is not None and frec >= FRECUENCIA_MIN_SPRINT_HZ
+    por_velocidad = vel is not None and vel >= VEL_MIN_SPRINT_PIERNAS_S
+    out = {"es_sprint": bool(por_frecuencia or por_velocidad), "frecuencia_paso_hz": frec,
+           "velocidad_piernas_s": round(vel, 2) if vel is not None else None,
+           "criterio": "frecuencia" if por_frecuencia else "velocidad" if por_velocidad else None, "motivo": None}
+    if not out["es_sprint"]:
+        if frec is None:
+            out["motivo"] = "No se pudo medir el ritmo de paso."
+        else:
+            avance = (f" y avance de {vel:.1f} largos de pierna por segundo (un sprint supera "
+                      f"{VEL_MIN_SPRINT_PIERNAS_S:.0f})" if vel is not None else "")
+            out["motivo"] = (f"Ritmo de {frec:.2f} pasos/s{avance}, propio de un trote (un sprint supera "
+                             f"{FRECUENCIA_MIN_SPRINT_HZ} pasos/s): la referencia es de sprint a máxima velocidad y "
+                             "no se aplica. Si el video está en cámara lenta, indicar el factor.")
+    return out
+
+
 def analizar_cinematica_eventos(cuadros: List[Dict[str, Any]], fps_muestreo: float,
                                 edad: Optional[int] = None) -> Dict[str, Any]:
     """`cuadros`: [{'t': segundos reales, 'kp': {nombre: [x_px, y_px]}}] en orden, incluidos los sin detección."""
@@ -480,13 +523,7 @@ def analizar_cinematica_eventos(cuadros: List[Dict[str, Any]], fps_muestreo: flo
         variables["frecuencia_paso_hz"]["media_global"] = round(1.0 / float(np.mean(tiempos_paso)), 2)
     out["variables"] = variables
     frec = variables["frecuencia_paso_hz"].get("media_global")
-    out["es_sprint"] = {
-        "es_sprint": bool(frec is not None and frec >= FRECUENCIA_MIN_SPRINT_HZ),
-        "frecuencia_paso_hz": frec,
-        "motivo": None if (frec is not None and frec >= FRECUENCIA_MIN_SPRINT_HZ) else
-        (f"Ritmo de {frec:.2f} pasos/s, propio de un trote (un sprint supera {FRECUENCIA_MIN_SPRINT_HZ}): la "
-         "referencia es de sprint a máxima velocidad y no se aplica. Si el video está en cámara lenta, "
-         "indicar el factor." if frec is not None else "No se pudo medir el ritmo de paso.")}
+    out["es_sprint"] = evaluar_sprint(frec, velocidad_piernas_s(t, caderas, largo))
     out["interpolacion_extremos"] = fps_muestreo < FS_MAX_INTERPOLACION
     out["comparacion"] = comparar_con_referencia(variables, fps_muestreo, edad, True, out["regularidad"],
                                                  out["apoyo_estable"], out["es_sprint"], out["precision"])
@@ -613,6 +650,10 @@ def comparar_con_referencia(variables: Dict[str, Any], fs: float, edad: Optional
                                "inestable): " + " ".join(regularidad.get("motivos", [])))
         elif es_sprint is not None and not es_sprint.get("es_sprint"):
             item.update(estado="no_comparable", motivo=es_sprint.get("motivo"))
+        elif menor and clave in VARIABLES_DE_TALLA_Y_VELOCIDAD:
+            item.update(estado="no_comparable",
+                        motivo="En menores se muestra como dato: depende de la talla, la edad y la velocidad, y la "
+                               "referencia es de velocistas adultos (ADR-048).")
         elif (clave in VARIABLES_DE_INSTANTE and apoyo_estable is not None
               and not apoyo_estable.get("estable")):
             item.update(estado="no_comparable", motivo=apoyo_estable.get("motivo"))
