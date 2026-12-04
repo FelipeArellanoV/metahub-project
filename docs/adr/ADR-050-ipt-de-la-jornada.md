@@ -33,7 +33,7 @@ La variación entre pasos es real (del paso y de la proyección 2D), no ruido de
    - se necesitan al menos 2 pasadas válidas.
 
    Las excluidas se muestran con su motivo.
-5. **Consistencia de fallas:** cada falla de la jornada informa en cuántas pasadas aparece por sí sola. El plan de ejercicios del informe al entrenador se apoya en la jornada; el entrenador revisa antes de asignar.
+5. **Consistencia de fallas:** cada falla de la jornada informa en cuántas pasadas su media está a más de 2 DE de la referencia hacia el mismo lado, y en cuántas quedó confirmada por sí sola. Ejemplo real: en A12 las 4 pasadas tienen el pie al despegue en 42-56 (referencia 72,4 ± 3,9), pero cada una quedaba «no comparable» por su IC ancho; la jornada lo confirma (4 de 4 en la misma dirección, 0 confirmadas por sí solas). El plan de ejercicios del informe al entrenador se apoya en la jornada; el entrenador revisa antes de asignar.
 6. **Validación sin cambios:**
    - la exactitud frente a Kinovea se mide por paso;
    - la repetibilidad (test-retest), con el IPT de cada pasada.

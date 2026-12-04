@@ -65,7 +65,7 @@ def test_falla_de_la_jornada_informa_en_cuantas_pasadas_aparece():
     r = analizar_jornada([_pasada(1, rod_min=55.0), _pasada(2, rod_min=55.0)], edad=20)
     item = r["comparacion_referencia"]["rodilla_min_balanceo"]
     assert item["estado"] == "alteracion"
-    assert item["consistencia_entre_pasadas"] == {"en_pasadas": 2, "de": 2}
+    assert item["consistencia_entre_pasadas"] == {"en_pasadas": 2, "misma_direccion": 2, "de": 2}
 
 
 def test_el_mismo_video_subido_dos_veces_cuenta_una_sola_vez():

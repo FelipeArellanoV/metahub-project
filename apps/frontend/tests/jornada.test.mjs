@@ -9,7 +9,7 @@ test('cuenta comparables sobre las evaluables, sin las que en menores son solo d
     variables_comparables: ['rodilla_contacto', 'muslo_contacto'],
     comparacion_referencia: {
       rodilla_contacto: { estado: 'dentro_de_referencia' },
-      muslo_contacto: { estado: 'alteracion', consistencia_entre_pasadas: { en_pasadas: 2, de: 3 } },
+      muslo_contacto: { estado: 'alteracion', consistencia_entre_pasadas: { en_pasadas: 2, misma_direccion: 3, de: 3 } },
       muslo_despegue: { estado: 'no_comparable', motivo: 'IC más ancho que la referencia.' },
       frecuencia_paso_hz: { estado: 'no_comparable', motivo: 'En menores se muestra como dato…' }
     },
@@ -19,7 +19,7 @@ test('cuenta comparables sobre las evaluables, sin las que en menores son solo d
   assert.equal(r.comparables, 2);
   assert.equal(r.evaluables, 3);
   assert.equal(r.pasadas, 3);
-  assert.deepEqual(r.fallas, [{ variable: 'muslo_contacto', etiqueta: 'Muslo al contacto', enPasadas: 2, de: 3 }]);
+  assert.deepEqual(r.fallas, [{ variable: 'muslo_contacto', etiqueta: 'Muslo al contacto', enPasadas: 2, mismaDireccion: 3, de: 3 }]);
   assert.deepEqual(r.ejercicios, ['Skipping A']);
   assert.equal(r.excluidas.length, 1);
 });

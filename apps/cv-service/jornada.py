@@ -143,12 +143,24 @@ def analizar_jornada(pasadas: List[Dict[str, Any]], edad: Optional[int]) -> Dict
         {"es_sprint": True}, _precision_conservadora([c.get("precision") for c in ces]))
     ipt = calculate_ipt_referenciado(comparacion)
 
-    # Consistencia de cada falla: en cuántas pasadas aparece por sí sola como alteración.
+    # Consistencia de cada falla:
+    # - en_pasadas: en cuántas pasadas quedó confirmada por sí sola (alteración en esa pasada);
+    # - misma_direccion: en cuántas la media de la pasada está a más de 2 DE de la referencia hacia el mismo lado
+    #   que la jornada. Una pasada con pocos pasos puede quedar «no comparable» aunque su media ya esté lejos: la
+    #   jornada confirma lo que cada pasada sola no alcanzaba a demostrar.
     consistencia = {}
     for clave, item in comparacion.items():
         if item.get("estado") == "alteracion":
             propias = sum(1 for c in ces if ((c.get("comparacion") or {}).get(clave) or {}).get("estado") == "alteracion")
-            consistencia[clave] = {"en_pasadas": propias, "de": len(ces)}
+            ref = item.get("referencia") or {}
+            lado = 1 if (variables[clave].get("media") or 0) > (ref.get("media") or 0) else -1
+            misma = 0
+            if ref.get("de"):
+                for c in ces:
+                    m = ((c.get("variables") or {}).get(clave) or {}).get("media")
+                    if m is not None and (m - ref["media"]) * lado > 2 * ref["de"]:
+                        misma += 1
+            consistencia[clave] = {"en_pasadas": propias, "misma_direccion": misma, "de": len(ces)}
             item["consistencia_entre_pasadas"] = consistencia[clave]
 
     vis = [p.get("video_info") or {} for p in incluidas]

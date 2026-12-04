@@ -39,7 +39,7 @@ export default function IptJornada({ athleteId }) {
       {j.fallas.length > 0 && <ul className="jr-fallas">
         {j.fallas.map(f => <li key={f.variable}>
           <span className="mh-chip bad">Falla</span> {f.etiqueta}
-          {f.de ? <small> · aparece sola en {f.enPasadas} de {f.de} pasadas</small> : null}
+          {f.de ? <small> · fuera de la referencia en {f.mismaDireccion ?? f.enPasadas} de {f.de} pasadas{f.enPasadas < f.de ? ` (confirmada por sí sola en ${f.enPasadas}; la jornada suma sus pasos)` : ''}</small> : null}
         </li>)}
       </ul>}
       {j.disponible && !j.fallas.length && j.ipt != null && <p className="ht-detalle">Sin fallas confirmadas en la jornada.</p>}

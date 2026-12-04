@@ -8,7 +8,8 @@ export function resumenJornada(j) {
   const evaluables = Object.keys(comp).filter(k => !(comp[k]?.motivo || '').startsWith('En menores'));
   const fallas = Object.entries(comp).filter(([, v]) => v?.estado === 'alteracion').map(([k, v]) => ({
     variable: k, etiqueta: v.etiqueta || GLOSARIO[k]?.nombre || k,
-    enPasadas: v.consistencia_entre_pasadas?.en_pasadas ?? null, de: v.consistencia_entre_pasadas?.de ?? null
+    enPasadas: v.consistencia_entre_pasadas?.en_pasadas ?? null,
+    mismaDireccion: v.consistencia_entre_pasadas?.misma_direccion ?? null, de: v.consistencia_entre_pasadas?.de ?? null
   }));
   return {
     dia: j.dia,
